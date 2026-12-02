@@ -1,0 +1,687 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Play,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useApp } from '../../context/AppContext';
+import { AssessmentAttempt, AssessmentCategory, AssessmentItem } from '../../types';
+
+export const StudentAssessments: React.FC = () => {
+  const { assessments, attempts, activeStudent, submitAssessmentAttempt, theme } = useApp();
+
+  const [categoryFilter, setCategoryFilter] = useState<'All' | AssessmentCategory>('All');
+  const [activeAssessment, setActiveAssessment] = useState<AssessmentItem | null>(null);
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [reviewAttempt, setReviewAttempt] = useState<AssessmentAttempt | null>(null);
+
+  const activeList = assessments.filter(
+    (a) => a.isActive && (categoryFilter === 'All' || a.category === categoryFilter)
+  );
+  const myAttempts = attempts.filter((at) => at.studentId === activeStudent.id);
+
+  // Countdown timer when running an assessment
+  useEffect(() => {
+    if (!activeAssessment) return;
+    if (secondsLeft <= 0) {
+      handleFinishAssessment();
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => prev - 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeAssessment, secondsLeft]);
+
+  const startAssessment = (asm: AssessmentItem) => {
+    setReviewAttempt(null);
+    setActiveAssessment(asm);
+    setCurrentIdx(0);
+    setAnswers({});
+    setSecondsLeft(asm.durationMinutes * 60);
+  };
+
+  const handleFinishAssessment = () => {
+    if (!activeAssessment) return;
+    const total = activeAssessment.questions.length;
+    let score = 0;
+    const topicMap = new Map<string, { correct: number; total: number }>();
+
+    activeAssessment.questions.forEach((q) => {
+      const isCorrect = answers[q.id] === q.correctIndex;
+      if (isCorrect) score += 1;
+      const prev = topicMap.get(q.topic) || { correct: 0, total: 0 };
+      topicMap.set(q.topic, {
+        correct: prev.correct + (isCorrect ? 1 : 0),
+        total: prev.total + 1,
+      });
+    });
+
+    const elapsed = Math.max(
+      10,
+      activeAssessment.durationMinutes * 60 - Math.max(0, secondsLeft)
+    );
+
+    const created = submitAssessmentAttempt({
+      assessmentId: activeAssessment.id,
+      assessmentTitle: activeAssessment.title,
+      category: activeAssessment.category,
+      studentId: activeStudent.id,
+      score,
+      totalQuestions: total,
+      timeTakenSeconds: elapsed,
+      answers,
+      topicBreakdown: Array.from(topicMap.entries()).map(([topic, stats]) => ({
+        topic,
+        ...stats,
+      })),
+    });
+
+    setActiveAssessment(null);
+    setReviewAttempt(created);
+  };
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  // Topic-wise aggregate chart across attempts
+  const topicPerfMap = new Map<string, { correct: number; total: number }>();
+  myAttempts.forEach((att) => {
+    att.topicBreakdown.forEach((tb) => {
+      const prev = topicPerfMap.get(tb.topic) || { correct: 0, total: 0 };
+      topicPerfMap.set(tb.topic, {
+        correct: prev.correct + tb.correct,
+        total: prev.total + tb.total,
+      });
+    });
+  });
+  const topicChartData = Array.from(topicPerfMap.entries()).map(([topic, val]) => ({
+    topic,
+    accuracy: Math.round((val.correct / Math.max(1, val.total)) * 100),
+  }));
+
+  const chartAxisColor = theme === 'dark' ? '#A3ADA0' : '#777E76';
+  const chartGridColor = theme === 'dark' ? '#414A40' : '#D9DDD2';
+  const chartBarColor = theme === 'dark' ? '#789982' : '#426B50';
+
+  // 1. Active Quiz Runner View
+  if (activeAssessment) {
+    const q = activeAssessment.questions[currentIdx];
+    const total = activeAssessment.questions.length;
+    const answeredCount = Object.keys(answers).length;
+
+    return (
+      <div className="space-y-6 max-w-5xl">
+        <div
+          className="rounded-xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            borderColor: 'var(--border-color)',
+          }}
+        >
+          <div>
+            <p className="text-xs font-medium" style={{ color: 'var(--accent-primary)' }}>
+              {activeAssessment.category} · {activeAssessment.difficulty}
+            </p>
+            <h1 className="text-lg font-bold">{activeAssessment.title}</h1>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div
+              className="inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 font-mono tabular-nums text-sm font-bold"
+              style={{
+                backgroundColor: 'var(--bg-secondary)',
+                borderColor: 'var(--border-color)',
+                color: secondsLeft < 60 ? 'var(--status-danger)' : 'var(--accent-primary)',
+              }}
+            >
+              <Clock className="w-4 h-4" />
+              <span>{formatTimer(secondsLeft)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleFinishAssessment}
+              className="rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--accent-contrast)',
+              }}
+            >
+              Submit Assessment ({answeredCount}/{total})
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Question Pane */}
+          <div
+            className="lg:col-span-8 rounded-xl border p-6 space-y-5"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-color)',
+              boxShadow: 'var(--shadow-card)',
+            }}
+          >
+            <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <span className="font-mono tabular-nums font-semibold">
+                Question {currentIdx + 1} of {total}
+              </span>
+              <span>Topic: {q.topic}</span>
+            </div>
+
+            <h2 className="text-base sm:text-lg font-semibold leading-snug">{q.question}</h2>
+
+            {q.codeSnippet && (
+              <pre
+                className="rounded-lg border p-4 text-xs font-mono overflow-x-auto leading-relaxed"
+                style={{
+                  backgroundColor: 'var(--bg-secondary)',
+                  borderColor: 'var(--border-color)',
+                }}
+              >
+                <code>{q.codeSnippet}</code>
+              </pre>
+            )}
+
+            <div className="space-y-2.5">
+              {q.options.map((opt, optIdx) => {
+                const selected = answers[q.id] === optIdx;
+                return (
+                  <button
+                    key={optIdx}
+                    type="button"
+                    onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                    className="w-full text-left rounded-lg border px-4 py-3 text-sm transition-colors cursor-pointer flex items-center gap-3"
+                    style={{
+                      backgroundColor: selected ? 'var(--bg-secondary)' : 'transparent',
+                      borderColor: selected ? 'var(--accent-primary)' : 'var(--border-color)',
+                    }}
+                  >
+                    <span
+                      className="w-6 h-6 rounded-md border flex items-center justify-center font-mono text-xs font-bold shrink-0"
+                      style={{
+                        borderColor: selected ? 'var(--accent-primary)' : 'var(--border-color)',
+                        backgroundColor: selected ? 'var(--accent-primary)' : 'transparent',
+                        color: selected ? 'var(--accent-contrast)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {String.fromCharCode(65 + optIdx)}
+                    </span>
+                    <span>{opt}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              className="pt-4 border-t flex items-center justify-between"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <button
+                type="button"
+                disabled={currentIdx === 0}
+                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                style={{ borderColor: 'var(--border-color)' }}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Previous</span>
+              </button>
+
+              {currentIdx < total - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setCurrentIdx((i) => Math.min(total - 1, i + 1))}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--accent-primary)',
+                    color: 'var(--accent-contrast)',
+                  }}
+                >
+                  <span>Next Question</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleFinishAssessment}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--accent-secondary)',
+                    color: 'var(--accent-contrast)',
+                  }}
+                >
+                  <span>Finish & Score</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Question Navigator Grid */}
+          <aside
+            className="lg:col-span-4 rounded-xl border p-5 space-y-4"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-color)',
+            }}
+          >
+            <h3 className="text-sm font-bold">Question Navigator</h3>
+            <div className="grid grid-cols-5 gap-2">
+              {activeAssessment.questions.map((item, idx) => {
+                const isCurrent = idx === currentIdx;
+                const isAnswered = typeof answers[item.id] === 'number';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setCurrentIdx(idx)}
+                    className="h-10 rounded-lg border font-mono tabular-nums text-xs font-bold cursor-pointer"
+                    style={{
+                      borderColor: isCurrent
+                        ? 'var(--accent-primary)'
+                        : 'var(--border-color)',
+                      backgroundColor: isAnswered
+                        ? 'var(--accent-primary)'
+                        : 'var(--bg-secondary)',
+                      color: isAnswered ? 'var(--accent-contrast)' : 'var(--text-primary)',
+                    }}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-xs space-y-1 pt-2 border-t" style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+              <p>Answered: {answeredCount} of {total}</p>
+              <button
+                type="button"
+                onClick={() => setActiveAssessment(null)}
+                className="text-xs font-medium hover:underline cursor-pointer pt-1"
+                style={{ color: 'var(--status-danger)' }}
+              >
+                Exit without submitting
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Results & Answer Explanation Review View
+  if (reviewAttempt) {
+    const sourceAssessment = assessments.find((a) => a.id === reviewAttempt.assessmentId);
+    const pct = Math.round((reviewAttempt.score / reviewAttempt.totalQuestions) * 100);
+
+    return (
+      <div className="space-y-6 max-w-4xl">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => setReviewAttempt(null)}
+            className="inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-color)',
+            }}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Assessment Centre</span>
+          </button>
+
+          {sourceAssessment && (
+            <button
+              type="button"
+              onClick={() => startAssessment(sourceAssessment)}
+              className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--accent-contrast)',
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Retake Assessment</span>
+            </button>
+          )}
+        </div>
+
+        {/* Score Summary */}
+        <section
+          className="rounded-xl border p-6 grid grid-cols-1 sm:grid-cols-4 gap-4"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            borderColor: 'var(--border-color)',
+            boxShadow: 'var(--shadow-card)',
+          }}
+        >
+          <div className="sm:col-span-2">
+            <p className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+              {reviewAttempt.category} · Completed {reviewAttempt.completedAt}
+            </p>
+            <h1 className="text-xl font-bold mt-1">{reviewAttempt.assessmentTitle}</h1>
+          </div>
+          <div>
+            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              Final Score
+            </span>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-0.5" style={{ color: 'var(--accent-primary)' }}>
+              {reviewAttempt.score} / {reviewAttempt.totalQuestions} ({pct}%)
+            </p>
+          </div>
+          <div>
+            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              Time Spent
+            </span>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-0.5">
+              {formatTimer(reviewAttempt.timeTakenSeconds)}
+            </p>
+          </div>
+        </section>
+
+        {/* Question-by-Question Review & Explanations */}
+        {sourceAssessment && (
+          <div className="space-y-4">
+            <h2 className="text-base font-bold">Answer Review & Explanations</h2>
+            {sourceAssessment.questions.map((q, idx) => {
+              const userChoice = reviewAttempt.answers[q.id];
+              const isCorrect = userChoice === q.correctIndex;
+              return (
+                <article
+                  key={q.id}
+                  className="rounded-xl border p-5 space-y-3"
+                  style={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-color)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-sm font-semibold">
+                      {idx + 1}. {q.question}
+                    </h3>
+                    <span
+                      className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
+                      style={{
+                        color: isCorrect ? 'var(--status-success)' : 'var(--status-danger)',
+                      }}
+                    >
+                      {isCorrect ? (
+                        <CheckCircle2 className="w-4 h-4" />
+                      ) : (
+                        <XCircle className="w-4 h-4" />
+                      )}
+                      <span>{isCorrect ? 'Correct' : 'Incorrect'}</span>
+                    </span>
+                  </div>
+
+                  {q.codeSnippet && (
+                    <pre
+                      className="rounded-lg border p-3 text-xs font-mono overflow-x-auto"
+                      style={{
+                        backgroundColor: 'var(--bg-secondary)',
+                        borderColor: 'var(--border-color)',
+                      }}
+                    >
+                      <code>{q.codeSnippet}</code>
+                    </pre>
+                  )}
+
+                  <div className="text-xs space-y-1">
+                    <p>
+                      <span style={{ color: 'var(--text-secondary)' }}>Your answer: </span>
+                      <span className="font-semibold">
+                        {typeof userChoice === 'number' ? q.options[userChoice] : 'Not answered'}
+                      </span>
+                    </p>
+                    <p>
+                      <span style={{ color: 'var(--text-secondary)' }}>Correct answer: </span>
+                      <span className="font-semibold" style={{ color: 'var(--status-success)' }}>
+                        {q.options[q.correctIndex]}
+                      </span>
+                    </p>
+                  </div>
+
+                  <p
+                    className="text-xs leading-relaxed pt-2 border-t"
+                    style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+                  >
+                    <strong style={{ color: 'var(--text-primary)' }}>Explanation: </strong>
+                    {q.explanation}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 3. Main Assessment Centre Overview
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Assessment Centre</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+            Timed aptitude, technical MCQ, and programming benchmarks with automated grading and topic analytics.
+          </p>
+        </div>
+
+        <div
+          className="inline-flex p-1 rounded-lg border"
+          style={{
+            backgroundColor: 'var(--bg-secondary)',
+            borderColor: 'var(--border-color)',
+          }}
+        >
+          {(['All', 'Aptitude', 'Technical MCQ', 'Programming'] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className="px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap cursor-pointer"
+              style={{
+                backgroundColor: categoryFilter === cat ? 'var(--bg-card)' : 'transparent',
+                color: categoryFilter === cat ? 'var(--accent-primary)' : 'var(--text-secondary)',
+              }}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Assessment Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {activeList.map((asm) => {
+          const past = myAttempts.find((a) => a.assessmentId === asm.id);
+          return (
+            <article
+              key={asm.id}
+              className="rounded-xl border p-5 flex flex-col justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-color)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
+              <div className="space-y-2.5">
+                <div className="text-xs font-medium flex items-center gap-2" style={{ color: 'var(--accent-primary)' }}>
+                  <span>{asm.category}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{asm.difficulty}</span>
+                </div>
+                <h2 className="text-base font-bold">{asm.title}</h2>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  {asm.description}
+                </p>
+                <p className="text-xs font-mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                  {asm.questions.length} Questions · {asm.durationMinutes} Minutes
+                </p>
+              </div>
+
+              <div
+                className="pt-3 border-t flex items-center justify-between gap-2"
+                style={{ borderColor: 'var(--border-color)' }}
+              >
+                {past ? (
+                  <button
+                    type="button"
+                    onClick={() => setReviewAttempt(past)}
+                    className="text-xs font-semibold hover:underline cursor-pointer"
+                    style={{ color: 'var(--accent-secondary)' }}
+                  >
+                    Last: {past.score}/{past.totalQuestions} · Review
+                  </button>
+                ) : (
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    Not attempted
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => startAssessment(asm)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--accent-primary)',
+                    color: 'var(--accent-contrast)',
+                  }}
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{past ? 'Retake' : 'Start Test'}</span>
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Bottom: Topic-wise Performance Chart + Assessment History */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section
+          className="lg:col-span-6 rounded-xl border p-6"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            borderColor: 'var(--border-color)',
+            boxShadow: 'var(--shadow-card)',
+          }}
+        >
+          <h2 className="text-base font-bold">Topic-Wise Performance (%)</h2>
+          <p className="text-xs mt-0.5 mb-4" style={{ color: 'var(--text-secondary)' }}>
+            Aggregated accuracy across all completed assessment topics
+          </p>
+          {topicChartData.length === 0 ? (
+            <p className="text-xs py-10 text-center" style={{ color: 'var(--text-secondary)' }}>
+              Complete an assessment to view topic accuracy breakdown.
+            </p>
+          ) : (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topicChartData} margin={{ top: 8, right: 12, left: -16, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} vertical={false} />
+                  <XAxis
+                    dataKey="topic"
+                    stroke={chartAxisColor}
+                    fontSize={11}
+                    tickLine={false}
+                    interval={0}
+                    angle={-18}
+                    textAnchor="end"
+                  />
+                  <YAxis domain={[0, 100]} stroke={chartAxisColor} fontSize={11} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--bg-secondary)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '8px',
+                      color: 'var(--text-primary)',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="accuracy" fill={chartBarColor} radius={[5, 5, 0, 0]} barSize={26} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        <section
+          className="lg:col-span-6 rounded-xl border p-6"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            borderColor: 'var(--border-color)',
+            boxShadow: 'var(--shadow-card)',
+          }}
+        >
+          <h2 className="text-base font-bold">Previous Assessment History</h2>
+          <p className="text-xs mt-0.5 mb-4" style={{ color: 'var(--text-secondary)' }}>
+            Click any attempt to inspect solutions and explanations
+          </p>
+          {myAttempts.length === 0 ? (
+            <p className="text-xs py-10 text-center" style={{ color: 'var(--text-secondary)' }}>
+              No completed attempts recorded yet.
+            </p>
+          ) : (
+            <div className="divide-y" style={{ borderColor: 'var(--border-color)' }}>
+              {myAttempts.map((att) => {
+                const pct = Math.round((att.score / att.totalQuestions) * 100);
+                return (
+                  <div
+                    key={att.id}
+                    className="py-3 flex items-center justify-between gap-3"
+                    style={{ borderColor: 'var(--border-color)' }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">{att.assessmentTitle}</p>
+                      <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                        {att.category} · {att.completedAt} · {formatTimer(att.timeTakenSeconds)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span
+                        className="font-mono tabular-nums text-sm font-bold"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        {att.score}/{att.totalQuestions} ({pct}%)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setReviewAttempt(att)}
+                        className="rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-secondary)',
+                          borderColor: 'var(--border-color)',
+                        }}
+                      >
+                        Review
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};

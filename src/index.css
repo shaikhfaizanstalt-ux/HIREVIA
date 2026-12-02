@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * HireReady Centralized Theme System
+ * Light theme uses :root variables; Dark theme overrides via .dark on <html>
+ */
+:root {
+  --bg-main: #F3F3EB;
+  --bg-secondary: #E9EDE5;
+  --bg-sidebar: #EDEEE7;
+  --bg-card: #F8F8F2;
+  --bg-hover: #E0E5DA;
+  --text-primary: #252824;
+  --text-secondary: #777E76;
+  --accent-primary: #426B50;
+  --accent-primary-hover: #355741;
+  --accent-secondary: #789982;
+  --accent-neon: #B6F542;
+  --neon-contrast: #252824;
+  --accent-contrast: #F8F8F2;
+  --border-color: #D9DDD2;
+  --status-success: #2F6B43;
+  --status-warning: #B45309;
+  --status-danger: #B91C1C;
+  --status-info: #426B50;
+  --shadow-card: 0 1px 3px rgba(37, 40, 36, 0.06), 0 1px 2px rgba(37, 40, 36, 0.04);
+  --shadow-elevated: 0 10px 25px -5px rgba(37, 40, 36, 0.09), 0 4px 10px -2px rgba(37, 40, 36, 0.04);
+}
+
+.dark {
+  --bg-main: #191B19;
+  --bg-secondary: #222722;
+  --bg-sidebar: #202720;
+  --bg-card: #2B322C;
+  --bg-hover: #353E36;
+  --text-primary: #EAEDE4;
+  --text-secondary: #A3ADA0;
+  --accent-primary: #789982;
+  --accent-primary-hover: #89AA93;
+  --accent-secondary: #426B50;
+  --accent-neon: #B6F542;
+  --neon-contrast: #191B19;
+  --accent-contrast: #141714;
+  --border-color: #414A40;
+  --status-success: #8AC49A;
+  --status-warning: #EAB308;
+  --status-danger: #F87171;
+  --status-info: #789982;
+  --shadow-card: 0 1px 3px rgba(10, 12, 10, 0.32);
+  --shadow-elevated: 0 14px 32px -6px rgba(8, 10, 8, 0.5);
+}
+
+@layer base {
+  html {
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
+    margin: 0;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.015em;
+  }
+
+  .dark body,
+  .dark p,
+  .dark span {
+    letter-spacing: 0.005em;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.headline-balance {
+  text-wrap: balance;
+}
+
+/* Custom subtle scrollbars respecting active theme */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
