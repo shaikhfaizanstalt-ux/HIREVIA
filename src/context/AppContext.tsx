@@ -33,6 +33,7 @@ import {
   INITIAL_REPORTS,
   INITIAL_STUDENTS,
 } from '../data/mockData';
+import { supabase } from '../lib/supabase';
 
 interface StoredState {
   students: StudentRecord[];
@@ -53,7 +54,6 @@ interface StoredState {
 
 const STORAGE_KEY = 'hireready_prototype_state_v1';
 const THEME_KEY = 'hireready_theme';
-const SESSION_KEY = 'hireready_session';
 
 const DEFAULT_STATE: StoredState = {
   students: INITIAL_STUDENTS,
@@ -84,6 +84,8 @@ interface AppContextValue extends StoredState {
   setTheme: (mode: ThemeMode) => void;
   session: AuthSession | null;
   loginAsRole: (role: UserRole, customName?: string, customEmail?: string) => void;
+  loginWithPassword: (email: string, password: string, expectedRole: UserRole) => Promise<void>;
+  registerWithPassword: (payload: { role: 'student' | 'recruiter' | 'college'; name: string; email: string; password: string; organization: string; extra: string }) => Promise<{ needsEmailConfirmation: boolean }>;
   registerAccount: (payload: {
     role: 'student' | 'recruiter' | 'college';
     name: string;
@@ -91,7 +93,7 @@ interface AppContextValue extends StoredState {
     organization: string;
     extra: string;
   }) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   activeStudent: StudentRecord;
   activeCompany: CompanyRecord;
   activeCollege: CollegeRecord;
@@ -148,20 +150,11 @@ function loadInitialTheme(): ThemeMode {
   return 'dark';
 }
 
-function loadInitialSession(): AuthSession | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as AuthSession;
-  } catch {
-    return null;
-  }
-}
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<StoredState>(loadInitialState);
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
-  const [session, setSession] = useState<AuthSession | null>(loadInitialSession);
+  const [session, setSession] = useState<AuthSession | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Sync theme class on <html> and persist
@@ -188,18 +181,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [state]);
 
-  // Persist session
+  // Supabase owns session persistence. Restore the authenticated profile on startup
+  // and keep the app session synchronized with sign-in/sign-out events.
   useEffect(() => {
-    try {
-      if (session) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      } else {
-        localStorage.removeItem(SESSION_KEY);
+    let active = true;
+    const applyUserSession = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => {
+      if (!user) {
+        if (active) setSession(null);
+        return;
       }
-    } catch {
-      // ignore
-    }
-  }, [session]);
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, role, full_name, email')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (!active) return;
+      if (error || !data) {
+        setSession(null);
+        pushToast('Your account is signed in, but its Hirevia profile could not be loaded. Contact support.', 'error');
+        return;
+      }
+      const role = data.role as UserRole;
+      setSession({
+        role,
+        userId: data.id,
+        name: data.full_name || user.email || 'Hirevia user',
+        email: data.email || user.email || '',
+        subtitle: role === 'student' ? 'Student workspace' : role === 'recruiter' ? 'Recruiter workspace' : role === 'college' ? 'College workspace' : 'Administrator workspace',
+      });
+    };
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
+      if (event === 'SIGNED_OUT' || !authSession) {
+        if (event === 'SIGNED_OUT') setSession(null);
+        return;
+      }
+      // Defer Supabase data access until after the auth callback completes.
+      window.setTimeout(() => { void applyUserSession(authSession.user); }, 0);
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        pushToast('Could not restore your sign-in session. Please sign in again.', 'error');
+        return;
+      }
+      if (data.session) void applyUserSession(data.session.user);
+      else if (active) setSession(null);
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   const pushToast = (text: string, variant: ToastMessage['variant'] = 'success') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -273,6 +306,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         subtitle: 'HireReady Trust & Operations',
       });
     }
+  };
+
+  const loginWithPassword: AppContextValue['loginWithPassword'] = async (email, password, expectedRole) => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw error;
+    if (!data.user) throw new Error('Sign-in did not return a user. Please try again.');
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, role, full_name, email')
+      .eq('id', data.user.id)
+      .maybeSingle();
+    if (profileError) throw new Error(profileError.message);
+    if (!profile) {
+      await supabase.auth.signOut();
+      throw new Error('Your account exists, but its Hirevia profile is missing. Please contact support.');
+    }
+    if (profile.role !== expectedRole) {
+      await supabase.auth.signOut();
+      throw new Error(`This account is registered as ${profile.role}, not ${expectedRole}. Choose the correct role and try again.`);
+    }
+    setSession({
+      role: profile.role as UserRole,
+      userId: profile.id,
+      name: profile.full_name || data.user.email || 'Hirevia user',
+      email: profile.email || data.user.email || '',
+      subtitle: expectedRole === 'student' ? 'Student workspace' : expectedRole === 'recruiter' ? 'Recruiter workspace' : expectedRole === 'college' ? 'College workspace' : 'Administrator workspace',
+    });
+  };
+
+  const registerWithPassword: AppContextValue['registerWithPassword'] = async ({ role, name, email, password, organization, extra }) => {
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          role,
+          full_name: name.trim(),
+          organization: organization.trim(),
+          additional_info: extra.trim(),
+        },
+      },
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error('Supabase did not return a user after registration.');
+    return { needsEmailConfirmation: !data.session };
   };
 
   const registerAccount: AppContextValue['registerAccount'] = ({
@@ -395,7 +473,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
     setSession(null);
   };
 
@@ -847,6 +927,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setTheme,
         session,
         loginAsRole,
+        loginWithPassword,
+        registerWithPassword,
         registerAccount,
         logout,
         activeStudent,
