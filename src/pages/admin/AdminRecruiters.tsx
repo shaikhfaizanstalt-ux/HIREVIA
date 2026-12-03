@@ -10,7 +10,7 @@ export const AdminRecruiters: React.FC = () => {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Recruiter Verification & Accounts</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Verify corporate hiring domains and manage employer access across HireReady.
+          Verify corporate hiring domains and manage employer access across Hirevia.
         </p>
       </div>
 
