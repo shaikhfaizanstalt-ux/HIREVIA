@@ -229,7 +229,7 @@ export const LandingPage: React.FC = () => {
                 className="mt-5 text-base sm:text-lg leading-relaxed max-w-xl"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                HireReady brings students, technical recruiters, and college placement cells into one unified operating system—combining verified skill assessments, structured job pipelines, and live campus placement analytics.
+                Hirevia brings students, technical recruiters, and college placement cells into one unified operating system—combining verified skill assessments, structured job pipelines, and live campus placement analytics.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -478,13 +478,13 @@ export const LandingPage: React.FC = () => {
 
             <div className="lg:col-span-6 space-y-5">
               <p className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
-                About HireReady
+                About Hirevia
               </p>
               <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight">
                 Replacing fragmented spreadsheets with one shared placement record.
               </h2>
               <p className="text-sm sm:text-base leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Campus recruitment often breaks down across disconnected email threads, static PDF resumes, and isolated tracking sheets. HireReady connects student skill preparation directly to employer shortlists and university placement reporting.
+                Campus recruitment often breaks down across disconnected email threads, static PDF resumes, and isolated tracking sheets. Hirevia connects student skill preparation directly to employer shortlists and university placement reporting.
               </p>
 
               <div
@@ -788,7 +788,7 @@ export const LandingPage: React.FC = () => {
                 }}
               >
                 <p className="text-sm leading-relaxed">
-                  “Before HireReady, our hiring managers sorted through hundreds of unstandardized PDFs. Now every applicant arrives with verified assessment benchmarks and clean eligibility tags, cutting screening time by 45%.”
+                  “Before Hirevia, our hiring managers sorted through hundreds of unstandardized PDFs. Now every applicant arrives with verified assessment benchmarks and clean eligibility tags, cutting screening time by 45%.”
                 </p>
                 <div
                   className="mt-6 pt-4 border-t flex items-center gap-3"
@@ -818,7 +818,7 @@ export const LandingPage: React.FC = () => {
                 }}
               >
                 <p className="text-sm leading-relaxed">
-                  “Our placement office previously compiled department placement charts manually every Friday. With HireReady, drive participation and company-wise offer counts update automatically as offers are issued.”
+                  “Our placement office previously compiled department placement charts manually every Friday. With Hirevia, drive participation and company-wise offer counts update automatically as offers are issued.”
                 </p>
                 <div
                   className="mt-6 pt-4 border-t flex items-center gap-3"
@@ -853,10 +853,10 @@ export const LandingPage: React.FC = () => {
                 Contact & Partnerships
               </p>
               <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight">
-                Partner with HireReady for your campus or engineering team.
+                Partner with Hirevia for your campus or engineering team.
               </h2>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Interested in piloting HireReady at your university placement cell or talent acquisition department? Send us a message using the demonstration form.
+                Interested in piloting Hirevia at your university placement cell or talent acquisition department? Send us a message using the demonstration form.
               </p>
               <div
                 className="pt-4 border-t space-y-2.5 text-sm"
@@ -864,7 +864,7 @@ export const LandingPage: React.FC = () => {
               >
                 <div className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-                  <span>partnerships@hireready.demo</span>
+                  <span>partnerships@hirevia.demo</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Award className="w-4 h-4" style={{ color: 'var(--accent-secondary)' }} />
@@ -1064,7 +1064,7 @@ export const LandingPage: React.FC = () => {
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-5">
             <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight">
-              Ready to experience the full HireReady platform?
+              Ready to experience the full Hirevia platform?
             </h2>
             <p className="text-sm sm:text-base max-w-2xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
               Build Skills. Discover Opportunities. Get Career Ready. Register a demo profile or sign directly into any of the four role dashboards.
@@ -1131,7 +1131,7 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-            © 2026 HireReady Prototype. All sample entities are fictional.
+            © 2026 Hirevia Prototype. All sample entities are fictional.
           </p>
         </div>
       </footer>
