@@ -19,7 +19,7 @@ interface AuthPageProps {
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
-  const { loginAsRole, registerAccount, pushToast } = useApp();
+  const { loginAsRole, loginWithPassword, registerWithPassword, pushToast } = useApp();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -30,8 +30,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   // Login form state
   const [loginRole, setLoginRole] = useState<UserRole>('student');
-  const [loginEmail, setLoginEmail] = useState('maya.lin@northbridgetech.edu');
-  const [loginPassword, setLoginPassword] = useState('demo1234');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
   // Registration form state
@@ -44,6 +44,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [regConfirm, setRegConfirm] = useState('');
   const [regError, setRegError] = useState('');
   const [regSuccess, setRegSuccess] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const demoAccounts: {
     role: UserRole;
@@ -90,13 +91,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const handleSelectDemoLogin = (account: (typeof demoAccounts)[number]) => {
     setLoginRole(account.role);
     setLoginEmail(account.email);
-    setLoginPassword('demo1234');
+    setLoginPassword('');
     loginAsRole(account.role);
     pushToast(`Signed in to ${account.label} workspace as ${account.name}.`);
     navigate(`/${account.role}`);
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     if (!loginEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
@@ -107,12 +108,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       setLoginError('Password must be at least 6 characters.');
       return;
     }
-    loginAsRole(loginRole, undefined, loginEmail.trim());
-    pushToast(`Signed in to ${loginRole} dashboard.`);
-    navigate(`/${loginRole}`);
+    setIsSubmitting(true);
+    try {
+      await loginWithPassword(loginEmail.trim(), loginPassword, loginRole);
+      pushToast(`Signed in to your ${loginRole} workspace.`);
+      navigate(`/${loginRole}`);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Sign-in failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError('');
     setRegSuccess('');
@@ -144,18 +152,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       return;
     }
 
-    registerAccount({
-      role: regRole,
-      name: regName.trim(),
-      email: regEmail.trim(),
-      organization: regOrg.trim(),
-      extra: regExtra.trim(),
-    });
-    setRegSuccess(`Account created for ${regName}. Redirecting to your ${regRole} workspace...`);
-    pushToast(`Welcome to HireReady, ${regName}!`);
-    window.setTimeout(() => {
-      navigate(`/${regRole}`);
-    }, 650);
+    setIsSubmitting(true);
+    try {
+      const result = await registerWithPassword({
+        role: regRole,
+        name: regName.trim(),
+        email: regEmail.trim(),
+        password: regPassword,
+        organization: regOrg.trim(),
+        extra: regExtra.trim(),
+      });
+      if (result.needsEmailConfirmation) {
+        setRegSuccess('Your account request was received. Check your email and confirm the address before signing in.');
+        pushToast('Registration received. Email confirmation is required.', 'info');
+      } else {
+        setRegSuccess(`Account created for ${regName}. Opening your ${regRole} workspace...`);
+        pushToast(`Welcome to Hirevia, ${regName}!`);
+        window.setTimeout(() => navigate(`/${regRole}`), 700);
+      }
+    } catch (error) {
+      setRegError(error instanceof Error ? error.message : 'Registration failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -244,7 +263,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                 <div>
                   <h1 className="text-2xl font-bold tracking-tight">Sign in to HireReady</h1>
                   <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-                    Select your workspace role or pick any instant demonstration account on the right.
+                    Sign in with the email address and password you registered with.
                   </p>
                 </div>
 
@@ -289,7 +308,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     type="email"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="name@organization.edu"
+                    placeholder="you@example.com"
                     className="w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none"
                     style={{
                       backgroundColor: 'var(--bg-secondary)',
@@ -336,7 +355,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     color: 'var(--accent-contrast)',
                   }}
                 >
-                  <span>Sign In to Dashboard</span>
+                  <span>{isSubmitting ? 'Signing In…' : 'Sign In to Dashboard'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
@@ -568,7 +587,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     color: 'var(--accent-contrast)',
                   }}
                 >
-                  <span>Complete Registration</span>
+                  <span>{isSubmitting ? 'Creating Account…' : 'Complete Registration'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
@@ -585,9 +604,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             }}
           >
             <div>
-              <h2 className="text-base font-bold">Instant Demo Access</h2>
+              <h2 className="text-base font-bold">Local Demo Preview</h2>
               <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Click any demonstration persona below to explore its full dashboard without entering credentials.
+                Optional prototype preview only. Demo access does not create or authenticate a Supabase account.
               </p>
             </div>
 
