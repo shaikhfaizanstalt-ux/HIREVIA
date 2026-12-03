@@ -92,7 +92,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     }
     return {
       name: 'Platform Administrator',
-      subtitle: 'HireReady Operations',
+      subtitle: 'Hirevia Operations',
       avatar: '',
       initials: 'AD',
     };
