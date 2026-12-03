@@ -57,7 +57,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'md' }) => {
         className={`font-display tracking-tight ${textClass}`}
         style={{ color: 'var(--text-primary)' }}
       >
-        HireReady
+        Hirevia
       </span>
     </span>
   );
