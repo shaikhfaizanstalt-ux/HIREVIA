@@ -155,6 +155,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [state, setState] = useState<StoredState>(loadInitialState);
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [liveStudent, setLiveStudent] = useState<StudentRecord | null>(null);
+  const [liveCompany, setLiveCompany] = useState<CompanyRecord | null>(null);
+  const [liveCollege, setLiveCollege] = useState<CollegeRecord | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const pushToast = (text: string, variant: ToastMessage['variant'] = 'success') => {
@@ -199,9 +202,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let active = true;
     const applyUserSession = async (user: { id: string; email?: string } | null) => {
       if (!user) {
-        if (active) setSession(null);
+        if (active) {
+          setSession(null);
+          setLiveStudent(null);
+          setLiveCompany(null);
+          setLiveCollege(null);
+        }
         return;
       }
+      setLiveStudent(null);
+      setLiveCompany(null);
+      setLiveCollege(null);
       const { data, error } = await supabase
         .from('profiles')
         .select('id, role, full_name, email')
@@ -214,6 +225,99 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       const role = data.role as UserRole;
+
+      // Load the real role-specific row linked to this authenticated profile.
+      if (role === 'student') {
+        const { data: row, error: rowError } = await supabase
+          .from('students')
+          .select('*')
+          .eq('profile_id', user.id)
+          .maybeSingle();
+        if (rowError) {
+          pushToast('Your student profile record could not be loaded.', 'error');
+        } else if (row) {
+          let collegeName = '';
+          if (row.college_id) {
+            const { data: collegeRow } = await supabase
+              .from('colleges')
+              .select('name')
+              .eq('id', row.college_id)
+              .maybeSingle();
+            collegeName = collegeRow?.name || '';
+          }
+          setLiveStudent({
+            id: row.id,
+            name: row.name || data.full_name,
+            email: row.email || data.email,
+            phone: row.phone || '',
+            collegeId: row.college_id || '',
+            collegeName,
+            department: row.department || '',
+            graduationYear: row.graduation_year ?? 0,
+            cgpa: Number(row.cgpa ?? 0),
+            avatarUrl: row.avatar_url || undefined,
+            headline: row.headline || '',
+            bio: row.bio || '',
+            education: Array.isArray(row.education) ? row.education as StudentRecord['education'] : [],
+            technicalSkills: row.technical_skills || [],
+            softSkills: row.soft_skills || [],
+            resumeFileName: row.resume_file_name || '',
+            resumeUpdatedAt: row.resume_updated_at || '',
+            placementStatus: row.placement_status || 'Preparing',
+            eligibleForDrives: row.eligible_for_drives ?? false,
+            accountStatus: row.account_status || 'Active',
+            skillProgress: Array.isArray(row.skill_progress) ? row.skill_progress as StudentRecord['skillProgress'] : [],
+          });
+        }
+      } else if (role === 'recruiter') {
+        const { data: row, error: rowError } = await supabase
+          .from('companies')
+          .select('*')
+          .eq('profile_id', user.id)
+          .maybeSingle();
+        if (rowError) {
+          pushToast('Your recruiter organization record could not be loaded.', 'error');
+        } else if (row) {
+          setLiveCompany({
+            id: row.id,
+            name: row.name,
+            initials: row.initials,
+            industry: row.industry,
+            location: row.location,
+            website: row.website,
+            size: row.size,
+            description: row.description || '',
+            recruiterName: row.recruiter_name,
+            recruiterEmail: row.recruiter_email,
+            verified: row.verified,
+            accountStatus: row.account_status,
+          });
+        }
+      } else if (role === 'college') {
+        const { data: row, error: rowError } = await supabase
+          .from('colleges')
+          .select('*')
+          .eq('profile_id', user.id)
+          .maybeSingle();
+        if (rowError) {
+          pushToast('Your college organization record could not be loaded.', 'error');
+        } else if (row) {
+          setLiveCollege({
+            id: row.id,
+            name: row.name,
+            shortName: row.short_name,
+            location: row.location,
+            coordinatorName: row.coordinator_name || data.full_name,
+            coordinatorEmail: row.coordinator_email || data.email,
+            establishedYear: row.established_year ?? 0,
+            departments: row.departments || [],
+            verified: row.verified,
+            accountStatus: row.account_status,
+          });
+        }
+      }
+
+      if (!active) return;
       setSession({
         role,
         userId: data.id,
@@ -263,35 +367,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Until the student completes onboarding and a students row exists, show a clean
   // profile tied to their authenticated profile UUID.
   const activeStudent: StudentRecord =
-    session?.role === 'student' &&
-    !state.students.some((student) => student.id === session.userId)
-      ? {
-          id: session.userId,
-          name: session.name,
-          email: session.email,
-          phone: '',
-          collegeId: '',
-          collegeName: '',
-          department: '',
-          graduationYear: 0,
-          cgpa: 0,
-          headline: '',
-          bio: '',
-          education: [],
-          technicalSkills: [],
-          softSkills: [],
-          resumeFileName: '',
-          resumeUpdatedAt: '',
-          placementStatus: 'Preparing',
-          eligibleForDrives: false,
-          accountStatus: 'Active',
-          skillProgress: [],
-        }
-      : storedActiveStudent;
+    session?.role === 'student' && liveStudent
+      ? liveStudent
+      : session?.role === 'student'
+        ? {
+            id: session.userId,
+            name: session.name,
+            email: session.email,
+            phone: '',
+            collegeId: '',
+            collegeName: '',
+            department: '',
+            graduationYear: 0,
+            cgpa: 0,
+            headline: '',
+            bio: '',
+            education: [],
+            technicalSkills: [],
+            softSkills: [],
+            resumeFileName: '',
+            resumeUpdatedAt: '',
+            placementStatus: 'Preparing',
+            eligibleForDrives: false,
+            accountStatus: 'Active',
+            skillProgress: [],
+          }
+        : storedActiveStudent;
   const activeCompany =
-    state.companies.find((c) => c.id === state.activeCompanyId) || state.companies[0];
+    session?.role === 'recruiter' && liveCompany
+      ? liveCompany
+      : state.companies.find((c) => c.id === state.activeCompanyId) || state.companies[0];
   const activeCollege =
-    state.colleges.find((c) => c.id === state.activeCollegeId) || state.colleges[0];
+    session?.role === 'college' && liveCollege
+      ? liveCollege
+      : state.colleges.find((c) => c.id === state.activeCollegeId) || state.colleges[0];
 
   const appendActivity = (actor: string, role: UserRole, action: string, prev: StoredState): PlatformActivity[] => [
     {
@@ -958,14 +1067,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         ...state,
         // Do not show demo-only activity/notifications to a newly registered real student.
-        notifications:
-          session?.role === 'student' && !state.students.some((student) => student.id === session.userId)
-            ? []
-            : state.notifications,
-        activities:
-          session?.role === 'student' && !state.students.some((student) => student.id === session.userId)
-            ? []
-            : state.activities,
+        notifications: session?.role === 'student' ? [] : state.notifications,
+        activities: session?.role === 'student' ? [] : state.activities,
         theme,
         toggleTheme,
         setTheme,
