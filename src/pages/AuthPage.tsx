@@ -278,8 +278,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                         type="button"
                         onClick={() => {
                           setLoginRole(r);
-                          const found = demoAccounts.find((d) => d.role === r);
-                          if (found) setLoginEmail(found.email);
+                          setLoginError('');
                         }}
                         className="py-2 px-3 rounded-lg border text-xs font-semibold capitalize cursor-pointer transition-colors"
                         style={{
@@ -349,6 +348,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
                 <button
                   type="submit"
+                  disabled={isSubmitting}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold cursor-pointer transition-opacity hover:opacity-90"
                   style={{
                     backgroundColor: 'var(--accent-primary)',
@@ -364,7 +364,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                 <div>
                   <h1 className="text-2xl font-bold tracking-tight">Create a HireReady Account</h1>
                   <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-                    Choose your role to register a live demonstration workspace.
+                    Create a real account using your email address and a password.
                   </p>
                 </div>
 
