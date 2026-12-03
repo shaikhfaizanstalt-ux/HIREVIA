@@ -100,7 +100,7 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
         <div>
           <h2 className="text-base font-semibold">Notification Preferences</h2>
           <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Signed in as {session?.email || `${role}@hireready.demo`}
+            Signed in as {session?.email || `${role}@hirevia.demo`}
           </p>
         </div>
 
