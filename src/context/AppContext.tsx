@@ -625,7 +625,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateStudentProfile = (studentId: string, patch: Partial<StudentRecord>) => {
     if (session?.role === 'student' && liveStudent?.id === studentId) {
-      const dbPatch: Record<string, unknown> = {};
+      const dbPatch: any = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.phone !== undefined) dbPatch.phone = patch.phone;
       if (patch.department !== undefined) dbPatch.department = patch.department;
