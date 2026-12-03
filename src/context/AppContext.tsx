@@ -342,6 +342,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       email: email.trim(),
       password,
       options: {
+        // Return the confirmation link to the same app environment that initiated signup.
+        // This URL must also be present in Supabase Auth > URL Configuration > Redirect URLs.
+        emailRedirectTo: window.location.origin,
         data: {
           role,
           full_name: name.trim(),
