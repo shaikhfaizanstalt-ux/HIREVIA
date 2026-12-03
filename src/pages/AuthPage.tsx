@@ -349,7 +349,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  disabled={isSubmitting}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold cursor-pointer transition-opacity hover:opacity-90"
                   style={{
                     backgroundColor: 'var(--accent-primary)',
