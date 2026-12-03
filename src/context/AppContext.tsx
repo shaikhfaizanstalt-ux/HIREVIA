@@ -624,6 +624,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStudentProfile = (studentId: string, patch: Partial<StudentRecord>) => {
+    if (session?.role === 'student' && liveStudent?.id === studentId) {
+      const dbPatch: Record<string, unknown> = {};
+      if (patch.name !== undefined) dbPatch.name = patch.name;
+      if (patch.phone !== undefined) dbPatch.phone = patch.phone;
+      if (patch.department !== undefined) dbPatch.department = patch.department;
+      if (patch.graduationYear !== undefined) dbPatch.graduation_year = patch.graduationYear || null;
+      if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa || null;
+      if (patch.headline !== undefined) dbPatch.headline = patch.headline;
+      if (patch.bio !== undefined) dbPatch.bio = patch.bio;
+      if (patch.education !== undefined) dbPatch.education = patch.education;
+      if (patch.technicalSkills !== undefined) dbPatch.technical_skills = patch.technicalSkills;
+      if (patch.softSkills !== undefined) dbPatch.soft_skills = patch.softSkills;
+      if (patch.resumeFileName !== undefined) dbPatch.resume_file_name = patch.resumeFileName;
+
+      void supabase
+        .from('students')
+        .update(dbPatch)
+        .eq('profile_id', session.userId)
+        .then(({ error }) => {
+          if (error) {
+            pushToast(`Could not save student profile: ${error.message}`, 'error');
+            return;
+          }
+          setLiveStudent((current) => current ? { ...current, ...patch } : current);
+          pushToast('Student profile saved to your Hirevia account.');
+        });
+      return;
+    }
+
     setState((prev) => ({
       ...prev,
       students: prev.students.map((s) => (s.id === studentId ? { ...s, ...patch } : s)),
@@ -633,6 +662,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCompanyProfile = (companyId: string, patch: Partial<CompanyRecord>) => {
+    if (session?.role === 'recruiter' && liveCompany?.id === companyId) {
+      const dbPatch: Record<string, unknown> = {};
+      if (patch.name !== undefined) dbPatch.name = patch.name;
+      if (patch.industry !== undefined) dbPatch.industry = patch.industry;
+      if (patch.location !== undefined) dbPatch.location = patch.location;
+      if (patch.website !== undefined) dbPatch.website = patch.website;
+      if (patch.size !== undefined) dbPatch.size = patch.size;
+      if (patch.description !== undefined) dbPatch.description = patch.description;
+      void supabase
+        .from('companies')
+        .update(dbPatch)
+        .eq('profile_id', session.userId)
+        .then(({ error }) => {
+          if (error) {
+            pushToast(`Could not save company profile: ${error.message}`, 'error');
+            return;
+          }
+          setLiveCompany((current) => current ? { ...current, ...patch } : current);
+          pushToast('Company profile saved to your Hirevia account.');
+        });
+      return;
+    }
+
     setState((prev) => ({
       ...prev,
       companies: prev.companies.map((c) => (c.id === companyId ? { ...c, ...patch } : c)),
