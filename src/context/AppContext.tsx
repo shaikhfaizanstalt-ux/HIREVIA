@@ -256,8 +256,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setThemeState(mode);
   };
 
-  const activeStudent =
+  const storedActiveStudent =
     state.students.find((s) => s.id === state.activeStudentId) || state.students[0];
+
+  // Real Supabase accounts must never inherit the prototype's first demo student.
+  // Until the student completes onboarding and a students row exists, show a clean
+  // profile tied to their authenticated profile UUID.
+  const activeStudent: StudentRecord =
+    session?.role === 'student' &&
+    !state.students.some((student) => student.id === session.userId)
+      ? {
+          id: session.userId,
+          name: session.name,
+          email: session.email,
+          phone: '',
+          collegeId: '',
+          collegeName: '',
+          department: '',
+          graduationYear: 0,
+          cgpa: 0,
+          headline: '',
+          bio: '',
+          education: [],
+          technicalSkills: [],
+          softSkills: [],
+          resumeFileName: '',
+          resumeUpdatedAt: '',
+          placementStatus: 'Preparing',
+          eligibleForDrives: false,
+          accountStatus: 'Active',
+          skillProgress: [],
+        }
+      : storedActiveStudent;
   const activeCompany =
     state.companies.find((c) => c.id === state.activeCompanyId) || state.companies[0];
   const activeCollege =
@@ -344,7 +374,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       options: {
         // Return the confirmation link to the same app environment that initiated signup.
         // This URL must also be present in Supabase Auth > URL Configuration > Redirect URLs.
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: {
           role,
           full_name: name.trim(),
@@ -927,6 +957,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         ...state,
+        // Do not show demo-only activity/notifications to a newly registered real student.
+        notifications:
+          session?.role === 'student' && !state.students.some((student) => student.id === session.userId)
+            ? []
+            : state.notifications,
+        activities:
+          session?.role === 'student' && !state.students.some((student) => student.id === session.userId)
+            ? []
+            : state.activities,
         theme,
         toggleTheme,
         setTheme,
