@@ -48,7 +48,7 @@ export const CollegeDrives: React.FC = () => {
       eligibleDepartments: selectedDepts,
       minCgpa: Number(minCgpa) || 7.0,
       status: 'Upcoming',
-      description: description.trim() || 'Campus recruitment drive organized via HireReady.',
+      description: description.trim() || 'Campus recruitment drive organized via Hirevia.',
     });
     setModalOpen(false);
     setTitle('');

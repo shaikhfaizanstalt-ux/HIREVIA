@@ -81,7 +81,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       role: 'admin',
       label: 'Admin',
       name: 'Platform Administrator',
-      email: 'admin@hireready.demo',
+      email: 'admin@hirevia.demo',
       desc: 'Approvals, Users & Governance',
       icon: ShieldCheck,
     },
@@ -152,7 +152,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       extra: regExtra.trim(),
     });
     setRegSuccess(`Account created for ${regName}. Redirecting to your ${regRole} workspace...`);
-    pushToast(`Welcome to HireReady, ${regName}!`);
+    pushToast(`Welcome to Hirevia, ${regName}!`);
     window.setTimeout(() => {
       navigate(`/${regRole}`);
     }, 650);
@@ -242,7 +242,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             {mode === 'login' ? (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight">Sign in to HireReady</h1>
+                  <h1 className="text-2xl font-bold tracking-tight">Sign in to Hirevia</h1>
                   <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
                     Select your workspace role or pick any instant demonstration account on the right.
                   </p>
@@ -343,7 +343,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             ) : (
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight">Create a HireReady Account</h1>
+                  <h1 className="text-2xl font-bold tracking-tight">Create a Hirevia Account</h1>
                   <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
                     Choose your role to register a live demonstration workspace.
                   </p>
