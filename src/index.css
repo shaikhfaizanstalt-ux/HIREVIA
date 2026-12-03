@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * HireReady Centralized Theme System
+ * Hirevia Centralized Theme System
  * Light theme uses :root variables; Dark theme overrides via .dark on <html>
  */
 :root {
