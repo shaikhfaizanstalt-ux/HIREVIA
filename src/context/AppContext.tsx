@@ -304,8 +304,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         role: 'admin',
         userId: 'admin-1',
         name: customName || 'Platform Administrator',
-        email: customEmail || 'admin@hireready.demo',
-        subtitle: 'HireReady Trust & Operations',
+        email: customEmail || 'admin@hirevia.demo',
+        subtitle: 'Hirevia Trust & Operations',
       });
     }
   };
@@ -378,7 +378,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cgpa: 8.5,
         avatarUrl: DEMO_AVATAR_STUDENT,
         headline: `${extra || 'Computer Science'} Undergraduate · Career Ready`,
-        bio: 'Newly registered student profile on HireReady.',
+        bio: 'Newly registered student profile on Hirevia.',
         education: [
           {
             degree: `B.Tech in ${extra || 'Computer Science'}`,
@@ -430,7 +430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         location: 'Austin, TX',
         website: 'https://company.example.com',
         size: '100 - 500 employees',
-        description: 'Newly onboarded recruitment partner hiring graduates through HireReady.',
+        description: 'Newly onboarded recruitment partner hiring graduates through Hirevia.',
         recruiterName: name,
         recruiterEmail: email,
         verified: false,
