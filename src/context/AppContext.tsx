@@ -157,6 +157,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [session, setSession] = useState<AuthSession | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const pushToast = (text: string, variant: ToastMessage['variant'] = 'success') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev, { id, text, variant }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  };
+
+  const dismissToast = (id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
   // Sync theme class on <html> and persist
   useEffect(() => {
     const root = document.documentElement;
@@ -185,7 +197,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // and keep the app session synchronized with sign-in/sign-out events.
   useEffect(() => {
     let active = true;
-    const applyUserSession = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => {
+    const applyUserSession = async (user: { id: string; email?: string } | null) => {
       if (!user) {
         if (active) setSession(null);
         return;
@@ -234,17 +246,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  const pushToast = (text: string, variant: ToastMessage['variant'] = 'success') => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev, { id, text, variant }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
-  };
 
-  const dismissToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
 
   const toggleTheme = () => {
     setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
