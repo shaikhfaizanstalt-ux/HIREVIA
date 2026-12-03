@@ -82,7 +82,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       role: 'admin',
       label: 'Admin',
       name: 'Platform Administrator',
-      email: 'admin@hireready.demo',
+      email: 'admin@hirevia.demo',
       desc: 'Approvals, Users & Governance',
       icon: ShieldCheck,
     },
@@ -261,7 +261,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             {mode === 'login' ? (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight">Sign in to HireReady</h1>
+                  <h1 className="text-2xl font-bold tracking-tight">Sign in to Hirevia</h1>
                   <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
                     Sign in with the email address and password you registered with.
                   </p>
@@ -362,7 +362,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             ) : (
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight">Create a HireReady Account</h1>
+                  <h1 className="text-2xl font-bold tracking-tight">Create a Hirevia Account</h1>
                   <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
                     Create a real account using your email address and a password.
                   </p>
