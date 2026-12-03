@@ -7,6 +7,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ToastContainer } from './components/ToastContainer';
 import { AppProvider } from './context/AppContext';
 import { AuthPage } from './pages/AuthPage';
+import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { LandingPage } from './pages/LandingPage';
 import { AdminShell } from './pages/admin/AdminShell';
 import { CollegeShell } from './pages/college/CollegeShell';
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<AuthPage initialMode="login" />} />
           <Route path="/register" element={<AuthPage initialMode="register" />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/student/*" element={<StudentShell />} />
           <Route path="/recruiter/*" element={<RecruiterShell />} />
           <Route path="/college/*" element={<CollegeShell />} />
