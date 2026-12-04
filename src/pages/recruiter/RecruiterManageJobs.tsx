@@ -449,7 +449,12 @@ export const RecruiterManageJobs: React.FC = () => {
                   <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
                     Publishing Workflow
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  {session ? (
+                    <p className="rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+                      All recruiter job postings are submitted for admin approval before appearing in the Student Job Portal.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setPublishMode('Approved')}
@@ -476,7 +481,8 @@ export const RecruiterManageJobs: React.FC = () => {
                     >
                       Send to Admin Approval Queue
                     </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
 
