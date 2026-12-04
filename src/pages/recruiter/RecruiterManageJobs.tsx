@@ -5,7 +5,7 @@ import { useApp } from '../../context/AppContext';
 import { JobListing, JobType, WorkMode } from '../../types';
 
 export const RecruiterManageJobs: React.FC = () => {
-  const { activeCompany, jobs, applications, createJob, updateJob, deleteJob, pushToast } = useApp();
+  const { activeCompany, jobs, applications, createJob, updateJob, deleteJob, pushToast, session } = useApp();
 
   const [tab, setTab] = useState<'active' | 'expired' | 'pending'>('active');
   const [modalOpen, setModalOpen] = useState(false);
@@ -65,7 +65,7 @@ export const RecruiterManageJobs: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSaveJob = (e: React.FormEvent) => {
+  const handleSaveJob = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) {
       pushToast('Please provide a job title and role description.', 'error');
@@ -77,43 +77,42 @@ export const RecruiterManageJobs: React.FC = () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (editingJob) {
-      updateJob(editingJob.id, {
-        title: title.trim(),
-        type,
-        workMode,
-        location: location.trim(),
-        compensation: compensation.trim(),
-        requiredSkills: parsedSkills,
-        minCgpa: Number(minCgpa) || 7.0,
-        eligibilityCriteria: eligibilityCriteria.trim(),
-        deadline,
-        description: description.trim(),
-      });
-    } else {
-      createJob({
-        companyId: activeCompany.id,
-        companyName: activeCompany.name,
-        companyInitials: activeCompany.initials,
-        title: title.trim(),
-        type,
-        workMode,
-        location: location.trim(),
-        compensation: compensation.trim(),
-        requiredSkills: parsedSkills,
-        eligibilityCriteria: eligibilityCriteria.trim(),
-        minCgpa: Number(minCgpa) || 7.0,
-        deadline,
-        description: description.trim(),
-        responsibilities: [
-          'Collaborate with senior engineers on production architecture and testing.',
-          'Deliver well-documented, peer-reviewed code across sprints.',
-        ],
-        isActive: true,
-        approvalStatus: publishMode,
-      });
-    }
-    setModalOpen(false);
+    const saved = editingJob
+      ? await updateJob(editingJob.id, {
+          title: title.trim(),
+          type,
+          workMode,
+          location: location.trim(),
+          compensation: compensation.trim(),
+          requiredSkills: parsedSkills,
+          minCgpa: Number(minCgpa) || 7.0,
+          eligibilityCriteria: eligibilityCriteria.trim(),
+          deadline,
+          description: description.trim(),
+        })
+      : await createJob({
+          companyId: activeCompany.id,
+          companyName: activeCompany.name,
+          companyInitials: activeCompany.initials,
+          title: title.trim(),
+          type,
+          workMode,
+          location: location.trim(),
+          compensation: compensation.trim(),
+          requiredSkills: parsedSkills,
+          eligibilityCriteria: eligibilityCriteria.trim(),
+          minCgpa: Number(minCgpa) || 7.0,
+          deadline,
+          description: description.trim(),
+          responsibilities: [
+            'Collaborate with senior engineers on production architecture and testing.',
+            'Deliver well-documented, peer-reviewed code across sprints.',
+          ],
+          isActive: true,
+          approvalStatus: publishMode,
+        });
+
+    if (saved) setModalOpen(false);
   };
 
   return (
@@ -122,7 +121,7 @@ export const RecruiterManageJobs: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Manage Job Postings</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Create, edit, or close openings. Published jobs immediately appear in the Student Job Portal.
+            Create, edit, or close openings. Approved and active jobs appear in the Student Job Portal.
           </p>
         </div>
         <button
@@ -256,7 +255,8 @@ export const RecruiterManageJobs: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => deleteJob(job.id)}
-                    aria-label={`Delete ${job.title}`}
+                    aria-label={`Close ${job.title}`}
+                    title="Close job posting"
                     className="p-1.5 rounded-lg border cursor-pointer"
                     style={{
                       borderColor: 'var(--border-color)',
@@ -447,9 +447,14 @@ export const RecruiterManageJobs: React.FC = () => {
               {!editingJob && (
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    Publishing Workflow (Demo)
+                    Publishing Workflow
                   </label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  {session ? (
+                    <p className="rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+                      All recruiter job postings are submitted for admin approval before appearing in the Student Job Portal.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setPublishMode('Approved')}
@@ -476,7 +481,8 @@ export const RecruiterManageJobs: React.FC = () => {
                     >
                       Send to Admin Approval Queue
                     </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -497,7 +503,7 @@ export const RecruiterManageJobs: React.FC = () => {
                     color: 'var(--accent-contrast)',
                   }}
                 >
-                  {editingJob ? 'Save Updates' : 'Publish Posting'}
+                  {editingJob ? 'Save Updates' : session ? 'Submit for Approval' : 'Publish Posting'}
                 </button>
               </div>
             </form>
