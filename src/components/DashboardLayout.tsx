@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  Camera,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -13,7 +14,7 @@ import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { ThemeToggle } from './ThemeToggle';
-import { DEMO_AVATAR_RECRUITER, DEMO_AVATAR_STUDENT } from '../data/mockData';
+import { supabase } from '../lib/supabase';
 
 export interface NavItem {
   label: string;
@@ -51,6 +52,42 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!session?.userId) { setAvatarUrl(''); return; }
+    void supabase.from('profiles').select('avatar_url').eq('id', session.userId).maybeSingle()
+      .then(({ data }) => { if (active) setAvatarUrl(data?.avatar_url || ''); });
+    return () => { active = false; };
+  }, [session?.userId]);
+
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !session?.userId) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      window.alert('Choose a JPG, PNG or WEBP image under 5 MB.');
+      return;
+    }
+    setAvatarUploading(true);
+    try {
+      const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+      const path = session.userId + '/avatar-' + Date.now() + '.' + extension;
+      const { error: uploadError } = await supabase.storage.from('profile-avatars').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from('profile-avatars').getPublicUrl(path);
+      const { error: profileError } = await (supabase as any).from('profiles').update({ avatar_url: data.publicUrl }).eq('id', session.userId);
+      if (profileError) throw profileError;
+      setAvatarUrl(data.publicUrl);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not update your profile picture.');
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
 
   const roleNotifications = notifications.filter((n) => n.recipientRole === role);
   const unreadCount = roleNotifications.filter((n) => !n.read).length;
@@ -62,7 +99,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       return {
         name: session?.role === 'student' ? session.name : activeStudent.name,
         subtitle: activeStudent.collegeName,
-        avatar: activeStudent.avatarUrl || DEMO_AVATAR_STUDENT,
+        avatar: avatarUrl,
         initials: activeStudent.name
           .split(' ')
           .map((n) => n[0])
@@ -74,7 +111,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       return {
         name: session?.role === 'recruiter' ? session.name : activeCompany.recruiterName,
         subtitle: activeCompany.name,
-        avatar: DEMO_AVATAR_RECRUITER,
+        avatar: avatarUrl,
         initials: activeCompany.initials,
       };
     }
@@ -82,7 +119,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       return {
         name: session?.role === 'college' ? session.name : activeCollege.coordinatorName,
         subtitle: activeCollege.shortName,
-        avatar: '',
+        avatar: avatarUrl,
         initials: activeCollege.shortName
           .split(' ')
           .map((w) => w[0])
@@ -93,7 +130,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     return {
       name: session?.role === 'admin' ? session.name : 'Platform Administrator',
       subtitle: session?.role === 'admin' ? session.email : 'Hirevia Operations',
-      avatar: '',
+      avatar: avatarUrl,
       initials: (session?.role === 'admin' ? session.name : 'Admin').split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
     };
   })();
@@ -424,6 +461,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     </p>
                   </div>
 
+                  <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--border-color)' }}>
+                    <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarChange} className="hidden" />
+                    <button type="button" disabled={avatarUploading} onClick={() => avatarInputRef.current?.click()} className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold hover:opacity-80 disabled:opacity-50" style={{ color: 'var(--accent-primary)' }}>
+                      <Camera className="w-3.5 h-3.5" />
+                      {avatarUploading ? 'Uploading picture…' : avatarUrl ? 'Change profile picture' : 'Add profile picture'}
+                    </button>
+                  </div>
                   <div className="p-2 border-b" style={{ borderColor: 'var(--border-color)' }}>
                     <p
                       className="px-2 py-1 text-[11px] font-semibold"
