@@ -7,7 +7,6 @@ import {
   Building2,
   CheckCircle2,
   GraduationCap,
-  ShieldCheck,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -77,14 +76,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       email: 'placement@northbridgetech.edu',
       desc: 'Northbridge Tech · Drives & Reports',
       icon: Building2,
-    },
-    {
-      role: 'admin',
-      label: 'Admin',
-      name: 'Platform Administrator',
-      email: 'admin@hirevia.demo',
-      desc: 'Approvals, Users & Governance',
-      icon: ShieldCheck,
     },
   ];
 
