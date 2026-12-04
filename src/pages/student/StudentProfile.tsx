@@ -22,7 +22,9 @@ export const StudentProfile: React.FC = () => {
     if (!session?.userId) return;
     void (supabase as any).from('profiles').select('avatar_url').eq('id', session.userId).maybeSingle()
       .then(({ data }: { data: { avatar_url?: string | null } | null }) => { if (active) setAvatarUrl(data?.avatar_url || ''); });
-    return () => { active = false; };
+    const handleAvatarUpdated = (event: Event) => setAvatarUrl((event as CustomEvent<string>).detail || '');
+    window.addEventListener('hirevia:avatar-updated', handleAvatarUpdated);
+    return () => { active = false; window.removeEventListener('hirevia:avatar-updated', handleAvatarUpdated); };
   }, [session?.userId]);
 
   const [editing, setEditing] = useState(false);
