@@ -35,6 +35,7 @@ export interface Database {
           role: DbUserRole;
           full_name: string;
           email: string;
+          avatar_url: string | null;
           account_status: DbAccountStatus;
           created_at: string;
           updated_at: string;
@@ -44,6 +45,7 @@ export interface Database {
           role?: DbUserRole;
           full_name: string;
           email: string;
+          avatar_url?: string | null;
           account_status?: DbAccountStatus;
           created_at?: string;
           updated_at?: string;
@@ -53,6 +55,7 @@ export interface Database {
           role?: DbUserRole;
           full_name?: string;
           email?: string;
+          avatar_url?: string | null;
           account_status?: DbAccountStatus;
           created_at?: string;
           updated_at?: string;
