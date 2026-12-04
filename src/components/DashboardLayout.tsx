@@ -69,7 +69,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       const { data: profile, error: profileError } = await supabase
         .from('profiles').select('role').eq('id', user.id).maybeSingle();
       if (!active) return;
-      if (profileError || profile?.role !== role || session?.userId !== user.id || session?.role !== role) {
+      if (profileError || profile?.role !== role) {
+        setAccessState('denied');
+        return;
+      }
+      // On a page refresh, Supabase restores its session before AppContext finishes
+      // loading the matching profile. Wait for that context session instead of
+      // incorrectly redirecting a legitimate signed-in user.
+      if (!session?.userId) {
+        setAccessState('checking');
+        return;
+      }
+      if (session.userId !== user.id || session.role !== role) {
         setAccessState('denied');
         return;
       }
