@@ -20,7 +20,6 @@ import {
 } from '../types';
 import {
   DEMO_AVATAR_RECRUITER,
-  DEMO_AVATAR_STUDENT,
   INITIAL_ACTIVITY,
   INITIAL_APPLICATIONS,
   INITIAL_ASSESSMENTS,
@@ -543,7 +542,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         department: extra || 'Computer Science',
         graduationYear: 2026,
         cgpa: 8.5,
-        avatarUrl: DEMO_AVATAR_STUDENT,
         headline: `${extra || 'Computer Science'} Undergraduate · Career Ready`,
         bio: 'Newly registered student profile on Hirevia.',
         education: [
