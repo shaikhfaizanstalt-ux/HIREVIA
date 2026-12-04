@@ -121,7 +121,7 @@ export const RecruiterManageJobs: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Manage Job Postings</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Create, edit, or close openings. Published jobs immediately appear in the Student Job Portal.
+            Create, edit, or close openings. Approved and active jobs appear in the Student Job Portal.
           </p>
         </div>
         <button
@@ -503,7 +503,7 @@ export const RecruiterManageJobs: React.FC = () => {
                     color: 'var(--accent-contrast)',
                   }}
                 >
-                  {editingJob ? 'Save Updates' : 'Publish Posting'}
+                  {editingJob ? 'Save Updates' : session ? 'Submit for Approval' : 'Publish Posting'}
                 </button>
               </div>
             </form>
