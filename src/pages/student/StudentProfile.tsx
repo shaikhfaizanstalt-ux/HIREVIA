@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Edit3,
   Eye,
@@ -11,9 +11,19 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { StatusIndicator } from '../../components/StatusIndicator';
+import { supabase } from '../../lib/supabase';
 
 export const StudentProfile: React.FC = () => {
-  const { activeStudent, updateStudentProfile, pushToast } = useApp();
+  const { activeStudent, updateStudentProfile, pushToast, session } = useApp();
+  const [avatarUrl, setAvatarUrl] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!session?.userId) return;
+    void (supabase as any).from('profiles').select('avatar_url').eq('id', session.userId).maybeSingle()
+      .then(({ data }: { data: { avatar_url?: string | null } | null }) => { if (active) setAvatarUrl(data?.avatar_url || ''); });
+    return () => { active = false; };
+  }, [session?.userId]);
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(activeStudent.name);
@@ -161,9 +171,13 @@ export const StudentProfile: React.FC = () => {
       >
         {!editing ? (
           <div className="flex flex-col md:flex-row gap-6 items-start">
-            <div className="w-24 h-24 rounded-xl border shrink-0 grid place-items-center text-2xl font-bold" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)', color: 'var(--accent-primary)' }} aria-label={activeStudent.name + ' profile placeholder'}>
-              {activeStudent.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}
-            </div>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={activeStudent.name} className="w-24 h-24 rounded-xl object-cover border shrink-0" style={{ borderColor: 'var(--border-color)' }} />
+            ) : (
+              <div className="w-24 h-24 rounded-xl border shrink-0 grid place-items-center text-2xl font-bold" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)', color: 'var(--accent-primary)' }} aria-label={activeStudent.name + ' default profile picture'}>
+                {activeStudent.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div className="flex-1 min-w-0 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
