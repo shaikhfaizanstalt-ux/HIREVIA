@@ -1,5 +1,5 @@
-import React from 'react';
-import { Route, Routes } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import {
   BarChart3,
   Briefcase,
@@ -13,6 +13,7 @@ import {
 import { DashboardLayout, NavItem } from '../../components/DashboardLayout';
 import { RoleSettingsView } from '../../components/RoleSettingsView';
 import { useApp } from '../../context/AppContext';
+import { supabase } from '../../lib/supabase';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminAssessments } from './AdminAssessments';
 import { AdminColleges } from './AdminColleges';
@@ -23,6 +24,22 @@ import { AdminUsers } from './AdminUsers';
 
 export const AdminShell: React.FC = () => {
   const { jobs } = useApp();
+  const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
+
+  useEffect(() => {
+    let active = true;
+    const verifyAdminAccess = async () => {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) { if (active) setAccessState('denied'); return; }
+      const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      if (active) setAccessState(!error && profile?.role === 'admin' ? 'allowed' : 'denied');
+    };
+    void verifyAdminAccess();
+    return () => { active = false; };
+  }, []);
+
+  if (accessState === 'checking') return <div className="min-h-screen grid place-items-center" style={{ backgroundColor: 'var(--bg-main)', color: 'var(--text-secondary)' }}>Checking administrator access…</div>;
+  if (accessState === 'denied') return <Navigate to="/login" replace />;
   const pendingCount = jobs.filter((j) => j.approvalStatus === 'Pending').length;
 
   const navItems: NavItem[] = [
