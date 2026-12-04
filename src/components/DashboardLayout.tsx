@@ -91,10 +91,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       };
     }
     return {
-      name: 'Platform Administrator',
-      subtitle: 'Hirevia Operations',
+      name: session?.role === 'admin' ? session.name : 'Platform Administrator',
+      subtitle: session?.role === 'admin' ? session.email : 'Hirevia Operations',
       avatar: '',
-      initials: 'AD',
+      initials: (session?.role === 'admin' ? session.name : 'Admin').split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
     };
   })();
 
