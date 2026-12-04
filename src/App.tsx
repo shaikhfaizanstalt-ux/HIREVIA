@@ -13,6 +13,7 @@ import { AdminShell } from './pages/admin/AdminShell';
 import { CollegeShell } from './pages/college/CollegeShell';
 import { RecruiterShell } from './pages/recruiter/RecruiterShell';
 import { StudentShell } from './pages/student/StudentShell';
+import { OwnerShell } from './pages/owner/OwnerShell';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/recruiter/*" element={<RecruiterShell />} />
           <Route path="/college/*" element={<CollegeShell />} />
           <Route path="/admin/*" element={<AdminShell />} />
+          <Route path="/owner/*" element={<OwnerShell />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <ToastContainer />
