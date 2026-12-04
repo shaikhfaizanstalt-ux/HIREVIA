@@ -33,7 +33,7 @@ export const OwnerDashboard: React.FC = () => {
     const confirmed = window.confirm(
       makeAdmin
         ? 'Give this account platform administrator access?'
-        : 'Remove administrator access from this account? It will become a student account.'
+        : 'Remove administrator access from this account? Its original role will be restored.'
     );
     if (!confirmed) return;
     setWorkingId(account.id);
@@ -110,7 +110,7 @@ export const OwnerDashboard: React.FC = () => {
         )}
       </section>
       <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-        Security note: this page cannot change the Project Owner account. Removing an admin currently returns that account to the Student role; confirm its role before using that action.
+        Security note: this page cannot change the Project Owner account. Removing an admin restores the role the account had before it was promoted.
       </p>
     </div>
   );
