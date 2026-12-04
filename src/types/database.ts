@@ -180,6 +180,45 @@ export interface Database {
           }
         ];
       };
+      company_memberships: {
+        Row: {
+          id: string;
+          company_id: string;
+          profile_id: string;
+          membership_role: 'owner' | 'recruiter';
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id: string;
+          profile_id: string;
+          membership_role?: 'owner' | 'recruiter';
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          company_id?: string;
+          profile_id?: string;
+          membership_role?: 'owner' | 'recruiter';
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_memberships_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'company_memberships_profile_id_fkey';
+            columns: ['profile_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
       students: {
         Row: {
           id: string;
