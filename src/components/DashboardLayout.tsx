@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Camera,
@@ -54,7 +54,30 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [avatarUrl, setAvatarUrl] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [isProjectOwner, setIsProjectOwner] = useState(false);
+  const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  // Every role workspace requires a real Supabase session whose profile role matches the route.
+  // This blocks local/demo role impersonation and direct URL access without authentication.
+  useEffect(() => {
+    let active = true;
+    setAccessState('checking');
+    const verifyWorkspaceAccess = async () => {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (!active) return;
+      if (authError || !user) { setAccessState('denied'); return; }
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles').select('role').eq('id', user.id).maybeSingle();
+      if (!active) return;
+      if (profileError || profile?.role !== role || session?.userId !== user.id || session?.role !== role) {
+        setAccessState('denied');
+        return;
+      }
+      setAccessState('allowed');
+    };
+    void verifyWorkspaceAccess();
+    return () => { active = false; };
+  }, [role, session?.role, session?.userId]);
 
   useEffect(() => {
     let active = true;
@@ -193,6 +216,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     </nav>
   );
 
+  if (accessState === 'checking') {
+    return <div className="min-h-screen grid place-items-center" style={{ backgroundColor: 'var(--bg-main)', color: 'var(--text-secondary)' }}>Verifying your account…</div>;
+  }
+  if (accessState === 'denied') return <Navigate to="/login" replace />;
+
   return (
     <div
       className="min-h-screen flex"
@@ -228,7 +256,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           style={{ borderColor: 'var(--border-color)' }}
         >
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            Demonstration workspace · Sample records sync live across portals.
+            Workspace access is tied to your authenticated HireVia account.
           </p>
         </div>
       </aside>
