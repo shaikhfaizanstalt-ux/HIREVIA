@@ -191,7 +191,7 @@ export const RecruiterApplicants: React.FC = () => {
                             value={app.status}
                             onChange={(e) => {
                               const next = e.target.value as ApplicationStatus;
-                              updateApplicationStatus(
+                              void updateApplicationStatus(
                                 app.id,
                                 next,
                                 next === 'Interview Scheduled'
