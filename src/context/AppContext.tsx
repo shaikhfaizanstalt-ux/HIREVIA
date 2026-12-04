@@ -82,7 +82,6 @@ interface AppContextValue extends StoredState {
   toggleTheme: () => void;
   setTheme: (mode: ThemeMode) => void;
   session: AuthSession | null;
-  loginAsRole: (role: UserRole, customName?: string, customEmail?: string) => void;
   loginWithPassword: (email: string, password: string, expectedRole: UserRole) => Promise<void>;
   registerWithPassword: (payload: { role: 'student' | 'recruiter' | 'college'; name: string; email: string; password: string; organization: string; extra: string }) => Promise<{ needsEmailConfirmation: boolean }>;
   registerAccount: (payload: {
@@ -466,42 +465,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     ...prev.activities.slice(0, 14),
   ];
-
-  const loginAsRole = (role: UserRole, customName?: string, customEmail?: string) => {
-    if (role === 'student') {
-      setSession({
-        role: 'student',
-        userId: activeStudent.id,
-        name: customName || activeStudent.name,
-        email: customEmail || activeStudent.email,
-        subtitle: `${activeStudent.department} · ${activeStudent.collegeName}`,
-      });
-    } else if (role === 'recruiter') {
-      setSession({
-        role: 'recruiter',
-        userId: activeCompany.id,
-        name: customName || activeCompany.recruiterName,
-        email: customEmail || activeCompany.recruiterEmail,
-        subtitle: `${activeCompany.name} · Talent Acquisition`,
-      });
-    } else if (role === 'college') {
-      setSession({
-        role: 'college',
-        userId: activeCollege.id,
-        name: customName || activeCollege.coordinatorName,
-        email: customEmail || activeCollege.coordinatorEmail,
-        subtitle: `${activeCollege.name} · Placement Cell`,
-      });
-    } else {
-      setSession({
-        role: 'admin',
-        userId: 'admin-1',
-        name: customName || 'Platform Administrator',
-        email: customEmail || 'admin@hirevia.demo',
-        subtitle: 'Hirevia Trust & Operations',
-      });
-    }
-  };
 
   const loginWithPassword: AppContextValue['loginWithPassword'] = async (email, password, expectedRole) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
