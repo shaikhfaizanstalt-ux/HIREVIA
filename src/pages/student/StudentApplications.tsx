@@ -19,6 +19,7 @@ export const StudentApplications: React.FC = () => {
     activeStudent,
     applications,
     jobs,
+    session,
     updateApplicationStatus,
     withdrawApplication,
   } = useApp();
@@ -117,7 +118,7 @@ export const StudentApplications: React.FC = () => {
                   <th className="py-3 px-4">Applied On</th>
                   <th className="py-3 px-4">Current Status</th>
                   <th className="py-3 px-4">Interview / Notes</th>
-                  <th className="py-3 px-4 text-right">Demo Actions</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-sm" style={{ borderColor: 'var(--border-color)' }}>
@@ -152,19 +153,21 @@ export const StudentApplications: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleDemoAdvance(app.id, app.status)}
-                            title="Advance status (demo simulation)"
-                            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-                            style={{
-                              backgroundColor: 'var(--bg-secondary)',
-                              borderColor: 'var(--border-color)',
-                            }}
-                          >
-                            <FastForward className="w-3 h-3" style={{ color: 'var(--accent-primary)' }} />
-                            <span>Next Stage</span>
-                          </button>
+                          {!session && (
+                            <button
+                              type="button"
+                              onClick={() => handleDemoAdvance(app.id, app.status)}
+                              title="Advance status (demo simulation)"
+                              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+                              style={{
+                                backgroundColor: 'var(--bg-secondary)',
+                                borderColor: 'var(--border-color)',
+                              }}
+                            >
+                              <FastForward className="w-3 h-3" style={{ color: 'var(--accent-primary)' }} />
+                              <span>Next Stage</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => withdrawApplication(app.id)}
