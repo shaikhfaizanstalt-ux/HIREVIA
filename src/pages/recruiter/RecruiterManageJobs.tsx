@@ -255,7 +255,8 @@ export const RecruiterManageJobs: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => deleteJob(job.id)}
-                    aria-label={`Delete ${job.title}`}
+                    aria-label={`Close ${job.title}`}
+                    title="Close job posting"
                     className="p-1.5 rounded-lg border cursor-pointer"
                     style={{
                       borderColor: 'var(--border-color)',
@@ -446,7 +447,7 @@ export const RecruiterManageJobs: React.FC = () => {
               {!editingJob && (
                 <div>
                   <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    Publishing Workflow (Demo)
+                    Publishing Workflow
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
