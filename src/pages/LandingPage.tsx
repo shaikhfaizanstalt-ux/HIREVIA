@@ -122,29 +122,75 @@ export const LandingPage: React.FC = () => {
       </header>
 
       <main className="flex-1">
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-24">
-          <div className="max-w-4xl">
-            <p className="text-sm font-semibold mb-4" style={{ color: 'var(--accent-primary)' }}>A shared space for campus hiring</p>
-            <h1 className="headline-balance font-extrabold tracking-tight leading-[1.06]" style={{ fontSize: 'clamp(2.6rem, 6vw, 5rem)' }}>
-              Bring students, recruiters, and colleges onto the same page.
-            </h1>
-            <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-2xl" style={{ color: 'var(--text-secondary)' }}>
-              HireVia is a role-based campus recruitment platform. It brings career preparation, job opportunities, applicant workflows, and placement coordination into connected workspaces.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link to="/register" className="inline-flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold" style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}>
-                Create your account <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link to="/login" className="inline-flex items-center gap-2 rounded-lg border px-6 py-3 text-sm font-semibold" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
-                Sign in
-              </Link>
+        <section className="relative overflow-hidden">
+          <div className="absolute inset-0 pointer-events-none" aria-hidden="true" style={{ background: 'radial-gradient(ellipse at 78% 38%, color-mix(in srgb, var(--accent-primary) 13%, transparent), transparent 42%), radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--accent-secondary) 9%, transparent), transparent 34%)' }} />
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-[1.05fr_0.95fr] gap-12 lg:gap-16 items-center">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold mb-6" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)', color: 'var(--accent-primary)' }}>
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--accent-primary)' }} />
+                A shared space for campus hiring
+              </div>
+              <h1 className="headline-balance font-extrabold tracking-tight leading-[1.04]" style={{ fontSize: 'clamp(2.8rem, 6vw, 5.1rem)' }}>
+                Better connections.<br />
+                <span style={{ color: 'var(--accent-primary)' }}>Clearer careers.</span>
+              </h1>
+              <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-xl" style={{ color: 'var(--text-secondary)' }}>
+                HireVia brings students, recruiters, and college placement teams into connected workspaces for career preparation, opportunities, applicant workflows, and placement coordination.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link to="/register" className="inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-sm font-semibold transition-transform hover:-translate-y-0.5" style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)', boxShadow: '0 10px 24px color-mix(in srgb, var(--accent-primary) 22%, transparent)' }}>
+                  Get started <ArrowRight className="w-4 h-4" />
+                </Link>
+                <a href="#how-it-works" className="inline-flex items-center gap-2 rounded-lg border px-6 py-3.5 text-sm font-semibold" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+                  Explore how it works
+                </a>
+              </div>
+              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                <span className="inline-flex items-center gap-2"><ShieldCheck className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} /> Role-based workspaces</span>
+                <span className="inline-flex items-center gap-2"><Workflow className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} /> Connected workflows</span>
+              </div>
             </div>
-            <p className="mt-5 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              New to HireVia? Register with your actual details. Your dashboard starts with your account’s own information—not a pre-filled sample persona.
-            </p>
+
+            <div className="relative max-w-xl w-full mx-auto lg:ml-auto">
+              <div className="absolute -inset-5 rounded-[2rem] blur-2xl opacity-60" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent-primary) 18%, transparent), transparent 65%)' }} />
+              <div className="relative rounded-3xl border p-5 sm:p-7" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', boxShadow: 'var(--shadow-card)' }}>
+                <div className="flex items-center justify-between gap-4 mb-7">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--text-secondary)' }}>One connected journey</p>
+                    <h2 className="text-xl font-bold mt-1">The campus hiring ecosystem</h2>
+                  </div>
+                  <div className="w-11 h-11 rounded-2xl flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--accent-primary) 13%, var(--bg-card))', color: 'var(--accent-primary)' }}>
+                    <Workflow className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <div className="rounded-2xl border p-4 flex items-center gap-4" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+                    <div className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--accent-primary) 13%, var(--bg-card))', color: 'var(--accent-primary)' }}><GraduationCap className="w-5 h-5" /></div>
+                    <div className="min-w-0 flex-1"><p className="font-bold text-sm">Students</p><p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>Prepare · Build a profile · Apply</p></div>
+                    <ArrowRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                  </div>
+                  <div className="flex justify-center -my-1"><span className="h-5 border-l border-dashed" style={{ borderColor: 'var(--accent-primary)' }} /></div>
+                  <div className="rounded-2xl border p-4 flex items-center gap-4" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+                    <div className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--accent-primary) 13%, var(--bg-card))', color: 'var(--accent-primary)' }}><BriefcaseBusiness className="w-5 h-5" /></div>
+                    <div className="min-w-0 flex-1"><p className="font-bold text-sm">Recruiters</p><p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>Publish roles · Review applicants</p></div>
+                    <ArrowRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                  </div>
+                  <div className="flex justify-center -my-1"><span className="h-5 border-l border-dashed" style={{ borderColor: 'var(--accent-primary)' }} /></div>
+                  <div className="rounded-2xl border p-4 flex items-center gap-4" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+                    <div className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--accent-primary) 13%, var(--bg-card))', color: 'var(--accent-primary)' }}><Building2 className="w-5 h-5" /></div>
+                    <div className="min-w-0 flex-1"><p className="font-bold text-sm">College placement teams</p><p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>Coordinate · Organise · Track</p></div>
+                    <ArrowRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                  </div>
+                </div>
+                <div className="mt-5 rounded-xl px-4 py-3 flex items-start gap-3" style={{ backgroundColor: 'color-mix(in srgb, var(--accent-primary) 8%, var(--bg-card))' }}>
+                  <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>Each role has its own workspace. Information is shown as real users register and use the platform—no invented platform statistics.</p>
+                </div>
+              </div>
+              <div className="absolute -z-10 -bottom-7 -right-5 w-28 h-28 rounded-full border" style={{ borderColor: 'var(--border-color)' }} />
+            </div>
           </div>
         </section>
-
         <section id="how-it-works" className="border-y py-16 lg:py-20" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mb-10">
