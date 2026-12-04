@@ -319,11 +319,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
       } else if (role === 'recruiter') {
-        const { data: row, error: rowError } = await supabase
-          .from('companies')
-          .select('*')
+        const { data: membership, error: membershipError } = await supabase
+          .from('company_memberships')
+          .select('company_id, companies(*)')
           .eq('profile_id', user.id)
           .maybeSingle();
+        const { data: legacyRow, error: legacyError } = membership
+          ? { data: null, error: null }
+          : await supabase.from('companies').select('*').eq('profile_id', user.id).maybeSingle();
+        const row = membership?.companies || legacyRow;
+        const rowError = membershipError || legacyError;
         if (rowError) {
           pushToast('Your recruiter organization record could not be loaded.', 'error');
         } else if (row) {
