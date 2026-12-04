@@ -191,13 +191,7 @@ export const RecruiterApplicants: React.FC = () => {
                             value={app.status}
                             onChange={(e) => {
                               const next = e.target.value as ApplicationStatus;
-                              void updateApplicationStatus(
-                                app.id,
-                                next,
-                                next === 'Interview Scheduled'
-                                  ? '2026-12-12 · 11:00 AM PST'
-                                  : undefined
-                              );
+                              void updateApplicationStatus(app.id, next);
                             }}
                             className="rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer"
                             style={{
