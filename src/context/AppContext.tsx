@@ -186,33 +186,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [theme]);
 
-  // Load platform-wide organization records from Supabase for authenticated admins.
+  // Always load the live Supabase verification queues for the signed-in platform admin.
+  // Key this effect by both role and user ID so it also runs after account/session changes.
   useEffect(() => {
-    if (session?.role !== 'admin') return;
+    if (session?.role !== 'admin' || !session.userId) return;
     let cancelled = false;
     const loadGovernanceRecords = async () => {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (cancelled) return;
+      if (authError || !authData.user || authData.user.id !== session.userId) {
+        pushToast('Admin session could not be confirmed. Please sign out and sign in again.', 'error');
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles').select('role, account_status').eq('id', authData.user.id).maybeSingle();
+      if (cancelled) return;
+      if (profileError || profile?.role !== 'admin' || profile.account_status !== 'Active') {
+        pushToast('Your active Admin permissions could not be confirmed. Please sign in again.', 'error');
+        return;
+      }
+
       const [{ data: companyRows, error: companyError }, { data: collegeRows, error: collegeError }] = await Promise.all([
         supabase.from('companies').select('*').order('created_at', { ascending: false }),
         supabase.from('colleges').select('*').order('created_at', { ascending: false }),
       ]);
       if (cancelled) return;
-      if (companyError) pushToast('Could not load company verification queue: ' + companyError.message, 'error');
-      else if (companyRows) setState(prev => ({ ...prev, companies: companyRows.map(row => ({
-        id: row.id, name: row.name, initials: row.initials, industry: row.industry, location: row.location,
-        website: row.website, size: row.size, description: row.description || '', recruiterName: row.recruiter_name,
-        recruiterEmail: row.recruiter_email, verified: row.verified, accountStatus: row.account_status,
-      })) }));
-      if (collegeError) pushToast('Could not load college verification queue: ' + collegeError.message, 'error');
-      else if (collegeRows) setState(prev => ({ ...prev, colleges: collegeRows.map(row => ({
-        id: row.id, name: row.name, shortName: row.short_name, location: row.location,
-        coordinatorName: row.coordinator_name || '', coordinatorEmail: row.coordinator_email || '',
-        establishedYear: row.established_year || 0, departments: row.departments || [],
-        verified: row.verified, accountStatus: row.account_status,
-      })) }));
+      if (companyError) {
+        pushToast('Could not load companies from Supabase: ' + companyError.message, 'error');
+      } else if (companyRows) {
+        setState(prev => ({ ...prev, companies: companyRows.map(row => ({
+          id: row.id, name: row.name, initials: row.initials, industry: row.industry, location: row.location,
+          website: row.website, size: row.size, description: row.description || '', recruiterName: row.recruiter_name,
+          recruiterEmail: row.recruiter_email, verified: row.verified, accountStatus: row.account_status,
+        })) }));
+      }
+      if (collegeError) {
+        pushToast('Could not load colleges from Supabase: ' + collegeError.message, 'error');
+      } else if (collegeRows) {
+        setState(prev => ({ ...prev, colleges: collegeRows.map(row => ({
+          id: row.id, name: row.name, shortName: row.short_name, location: row.location,
+          coordinatorName: row.coordinator_name || '', coordinatorEmail: row.coordinator_email || '',
+          establishedYear: row.established_year || 0, departments: row.departments || [],
+          verified: row.verified, accountStatus: row.account_status,
+        })) }));
+      }
     };
     void loadGovernanceRecords();
     return () => { cancelled = true; };
-  }, [session?.role]);
+  }, [session?.role, session?.userId]);
 
   // Persist demo store
   useEffect(() => {
