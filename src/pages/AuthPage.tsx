@@ -18,7 +18,7 @@ interface AuthPageProps {
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
-  const { loginAsRole, loginWithPassword, registerWithPassword, pushToast } = useApp();
+  const { loginWithPassword, registerWithPassword, pushToast } = useApp();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -44,49 +44,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [regError, setRegError] = useState('');
   const [regSuccess, setRegSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const demoAccounts: {
-    role: UserRole;
-    label: string;
-    email: string;
-    name: string;
-    desc: string;
-    icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
-  }[] = [
-    {
-      role: 'student',
-      label: 'Student',
-      name: 'Maya Lin',
-      email: 'maya.lin@northbridgetech.edu',
-      desc: 'CS Senior · Profile, Jobs & Assessments',
-      icon: GraduationCap,
-    },
-    {
-      role: 'recruiter',
-      label: 'Recruiter',
-      name: 'Daniel Mercer',
-      email: 'daniel.mercer@veloracloud.example.com',
-      desc: 'Velora Cloud · Jobs & Applicants',
-      icon: Briefcase,
-    },
-    {
-      role: 'college',
-      label: 'College',
-      name: 'Dr. Elena Rostova',
-      email: 'placement@northbridgetech.edu',
-      desc: 'Northbridge Tech · Drives & Reports',
-      icon: Building2,
-    },
-  ];
-
-  const handleSelectDemoLogin = (account: (typeof demoAccounts)[number]) => {
-    setLoginRole(account.role);
-    setLoginEmail(account.email);
-    setLoginPassword('');
-    loginAsRole(account.role);
-    pushToast(`Signed in to ${account.label} workspace as ${account.name}.`);
-    navigate(`/${account.role}`);
-  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,10 +158,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="w-full max-w-2xl">
           {/* Left Panel: Mode Switch & Form */}
           <div
-            className="lg:col-span-7 rounded-xl border p-6 sm:p-8"
+            className="rounded-xl border p-6 sm:p-8"
             style={{
               backgroundColor: 'var(--bg-card)',
               borderColor: 'var(--border-color)',
@@ -586,56 +543,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
             )}
           </div>
 
-          {/* Right Panel: Instant Demo Accounts */}
-          <div
-            className="lg:col-span-5 rounded-xl border p-6 space-y-4"
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              borderColor: 'var(--border-color)',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
-            <div>
-              <h2 className="text-base font-bold">Local Demo Preview</h2>
-              <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Optional prototype preview only. Demo access does not create or authenticate a Supabase account.
-              </p>
-            </div>
 
-            <div className="space-y-2.5">
-              {demoAccounts.map((acc) => {
-                const Icon = acc.icon;
-                return (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    onClick={() => handleSelectDemoLogin(acc)}
-                    className="w-full text-left rounded-lg border p-3.5 transition-colors hover:opacity-95 cursor-pointer flex items-center justify-between gap-3"
-                    style={{
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderColor: 'var(--border-color)',
-                    }}
-                  >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <Icon className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold">{acc.label}</span>
-                          <span className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
-                            · {acc.name}
-                          </span>
-                        </div>
-                        <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
-                          {acc.desc}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       </main>
     </div>
