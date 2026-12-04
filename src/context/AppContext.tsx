@@ -547,8 +547,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     void loadApplications();
+
+    // Refresh on return to the tab and periodically so recruiter status changes
+    // appear in the student's tracker without requiring a manual page reload.
+    const refreshOnFocus = () => { void loadApplications(); };
+    const refreshTimer = window.setInterval(() => { void loadApplications(); }, 30000);
+    window.addEventListener('focus', refreshOnFocus);
+
     return () => {
       cancelled = true;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener('focus', refreshOnFocus);
     };
   }, [session?.role, session?.userId]);
 
