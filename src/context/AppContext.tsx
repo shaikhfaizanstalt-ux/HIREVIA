@@ -101,9 +101,9 @@ interface AppContextValue extends StoredState {
   createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
   updateJob: (jobId: string, patch: Partial<JobListing>) => Promise<boolean>;
   deleteJob: (jobId: string) => Promise<boolean>;
-  applyToJob: (jobId: string, coverNote: string) => { ok: boolean; message: string };
-  updateApplicationStatus: (appId: string, status: ApplicationStatus, interviewDate?: string) => void;
-  withdrawApplication: (appId: string) => void;
+  applyToJob: (jobId: string, coverNote: string) => Promise<{ ok: boolean; message: string }>;
+  updateApplicationStatus: (appId: string, status: ApplicationStatus, interviewDate?: string) => Promise<boolean>;
+  withdrawApplication: (appId: string) => Promise<boolean>;
   submitAssessmentAttempt: (attempt: Omit<AssessmentAttempt, 'id' | 'completedAt'>) => AssessmentAttempt;
   toggleAssessmentActive: (assessmentId: string) => void;
   addAssessment: (assessment: Omit<AssessmentItem, 'id'>) => void;
@@ -148,6 +148,51 @@ function mapJobRow(row: JobRowWithCompany): JobListing {
     isActive: row.is_active,
     approvalStatus: row.approval_status,
     rejectionReason: row.rejection_reason || undefined,
+  };
+}
+
+type ApplicationRowWithStudent = Database['public']['Tables']['applications']['Row'] & {
+  students: (Database['public']['Tables']['students']['Row'] & {
+    colleges: Pick<Database['public']['Tables']['colleges']['Row'], 'name'> | null;
+  }) | null;
+};
+
+function mapApplicationRow(row: Database['public']['Tables']['applications']['Row']): ApplicationRecord {
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    studentId: row.student_id,
+    appliedAt: row.applied_at.slice(0, 10),
+    status: row.status,
+    coverNote: row.cover_note,
+    interviewDate: row.interview_date || undefined,
+    updatedAt: row.updated_at.slice(0, 10),
+  };
+}
+
+function mapStudentRow(row: ApplicationRowWithStudent['students'] & {}): StudentRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone || '',
+    collegeId: row.college_id,
+    collegeName: row.colleges?.name || '',
+    department: row.department || '',
+    graduationYear: row.graduation_year ?? 0,
+    cgpa: Number(row.cgpa ?? 0),
+    avatarUrl: row.avatar_url || undefined,
+    headline: row.headline || '',
+    bio: row.bio || '',
+    education: Array.isArray(row.education) ? row.education as unknown as StudentRecord['education'] : [],
+    technicalSkills: row.technical_skills || [],
+    softSkills: row.soft_skills || [],
+    resumeFileName: row.resume_file_name || '',
+    resumeUpdatedAt: row.resume_updated_at || '',
+    placementStatus: row.placement_status || 'Preparing',
+    eligibleForDrives: row.eligible_for_drives ?? false,
+    accountStatus: row.account_status || 'Active',
+    skillProgress: Array.isArray(row.skill_progress) ? row.skill_progress as StudentRecord['skillProgress'] : [],
   };
 }
 
@@ -460,6 +505,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     void loadJobs();
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.role, session?.userId]);
+
+  // Load applications and the linked applicant profiles for the signed-in workspace.
+  // The database RLS policies scope these rows to the current student, recruiter, college, or admin.
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+
+    const loadApplications = async () => {
+      const { data, error } = await supabase
+        .from('applications')
+        .select('*, students(*, colleges(name))')
+        .order('applied_at', { ascending: false });
+
+      if (cancelled) return;
+      if (error) {
+        pushToast('Could not load applications from Supabase: ' + error.message, 'error');
+        return;
+      }
+
+      const rows = (data || []) as unknown as ApplicationRowWithStudent[];
+      const liveApplications = rows.map((row) => mapApplicationRow(row));
+      const applicantById = new Map<string, StudentRecord>();
+      rows.forEach((row) => {
+        if (row.students) applicantById.set(row.students.id, mapStudentRow(row.students));
+      });
+
+      setState((prev) => {
+        const studentsById = new Map(prev.students.map((student) => [student.id, student]));
+        applicantById.forEach((student, id) => studentsById.set(id, student));
+        return {
+          ...prev,
+          applications: liveApplications,
+          students: Array.from(studentsById.values()),
+        };
+      });
+    };
+
+    void loadApplications();
     return () => {
       cancelled = true;
     };
@@ -913,24 +1000,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const applyToJob = (jobId: string, coverNote: string): { ok: boolean; message: string } => {
+  const applyToJob: AppContextValue['applyToJob'] = async (jobId, coverNote) => {
     const exists = state.applications.some(
-      (a) => a.jobId === jobId && a.studentId === activeStudent.id
+      (application) => application.jobId === jobId && application.studentId === activeStudent.id
     );
     if (exists) {
       return { ok: false, message: 'You have already applied to this opportunity.' };
     }
-    const job = state.jobs.find((j) => j.id === jobId);
+
+    const job = state.jobs.find((item) => item.id === jobId);
     if (!job) return { ok: false, message: 'Job posting not found.' };
+
+    if (session) {
+      if (session.role !== 'student' || !liveStudent || liveStudent.id !== activeStudent.id) {
+        const message = 'Complete your student profile before applying to a job.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      if (liveStudent.accountStatus !== 'Active' || !liveStudent.collegeId) {
+        const message = 'Your student account must have an active college-linked profile before applying.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      if (!job.isActive || job.approvalStatus !== 'Approved' || job.deadline < new Date().toISOString().slice(0, 10)) {
+        const message = 'This job is no longer accepting applications.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+
+      const { data, error } = await supabase
+        .from('applications')
+        .insert({
+          job_id: jobId,
+          student_id: liveStudent.id,
+          cover_note: coverNote.trim() || 'Excited to contribute my engineering skills to your team.',
+        })
+        .select('*')
+        .single();
+
+      if (error || !data) {
+        const message = error?.code === '23505'
+          ? 'You have already applied to this opportunity.'
+          : 'Could not submit your application: ' + (error?.message || 'No record returned.');
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+
+      const savedApplication = mapApplicationRow(data);
+      setState((prev) => ({
+        ...prev,
+        applications: [savedApplication, ...prev.applications.filter((item) => item.id !== savedApplication.id)],
+      }));
+      pushToast(`Application submitted to ${job.companyName} and saved to Supabase.`);
+      return { ok: true, message: 'Application submitted.' };
+    }
 
     const newApp: ApplicationRecord = {
       id: `app-${Date.now()}`,
       jobId,
       studentId: activeStudent.id,
-      appliedAt: '2026-12-01',
+      appliedAt: new Date().toISOString().slice(0, 10),
       status: 'Applied',
       coverNote: coverNote.trim() || 'Excited to contribute my engineering skills to your team.',
-      updatedAt: '2026-12-01',
+      updatedAt: new Date().toISOString().slice(0, 10),
     };
 
     setState((prev) => ({
@@ -968,37 +1100,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ok: true, message: 'Application submitted.' };
   };
 
-  const updateApplicationStatus = (
-    appId: string,
-    status: ApplicationStatus,
-    interviewDate?: string
+  const updateApplicationStatus: AppContextValue['updateApplicationStatus'] = async (
+    appId,
+    status,
+    interviewDate
   ) => {
-    const targetApp = state.applications.find((a) => a.id === appId);
-    const job = state.jobs.find((j) => j.id === targetApp?.jobId);
-    const student = state.students.find((s) => s.id === targetApp?.studentId);
+    if (session) {
+      if (session.role !== 'recruiter' && session.role !== 'admin') {
+        pushToast('Only the recruiter responsible for this job can update its application status.', 'error');
+        return false;
+      }
+
+      const target = state.applications.find((application) => application.id === appId);
+      const targetJob = state.jobs.find((job) => job.id === target?.jobId);
+      if (!target || !targetJob) {
+        pushToast('Application not found. Refresh the page and try again.', 'error');
+        return false;
+      }
+      if (session.role === 'recruiter' && (!liveCompany || targetJob.companyId !== liveCompany.id)) {
+        pushToast('You do not have permission to update this application.', 'error');
+        return false;
+      }
+
+      const dbPatch: Database['public']['Tables']['applications']['Update'] = { status };
+      if (interviewDate !== undefined) dbPatch.interview_date = interviewDate;
+
+      const { data, error } = await supabase
+        .from('applications')
+        .update(dbPatch)
+        .eq('id', appId)
+        .select('*')
+        .maybeSingle();
+
+      if (error || !data) {
+        pushToast('Could not update application status: ' + (error?.message || 'The application was not found or permission was denied.'), 'error');
+        return false;
+      }
+
+      const savedApplication = mapApplicationRow(data);
+      setState((prev) => ({
+        ...prev,
+        applications: prev.applications.map((application) =>
+          application.id === appId ? savedApplication : application
+        ),
+      }));
+      pushToast(`Application status updated to ${status} in Supabase.`);
+      return true;
+    }
+
+    const targetApp = state.applications.find((application) => application.id === appId);
+    const job = state.jobs.find((item) => item.id === targetApp?.jobId);
+    const student = state.students.find((item) => item.id === targetApp?.studentId);
 
     setState((prev) => ({
       ...prev,
-      applications: prev.applications.map((a) =>
-        a.id === appId
+      applications: prev.applications.map((application) =>
+        application.id === appId
           ? {
-              ...a,
+              ...application,
               status,
-              interviewDate: interviewDate ?? a.interviewDate,
-              updatedAt: '2026-12-01',
+              interviewDate: interviewDate ?? application.interviewDate,
+              updatedAt: new Date().toISOString().slice(0, 10),
             }
-          : a
+          : application
       ),
       students:
         status === 'Selected' && student
-          ? prev.students.map((s) =>
-              s.id === student.id ? { ...s, placementStatus: 'Placed' } : s
+          ? prev.students.map((item) =>
+              item.id === student.id ? { ...item, placementStatus: 'Placed' } : item
             )
           : status === 'Shortlisted' || status === 'Interview Scheduled'
-          ? prev.students.map((s) =>
-              s.id === student?.id && s.placementStatus === 'Preparing'
-                ? { ...s, placementStatus: 'Interviewing' }
-                : s
+          ? prev.students.map((item) =>
+              item.id === student?.id && item.placementStatus === 'Preparing'
+                ? { ...item, placementStatus: 'Interviewing' }
+                : item
             )
           : prev.students,
       notifications:
@@ -1008,9 +1183,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 id: `notif-${Date.now()}`,
                 recipientRole: 'student',
                 title: `Application Status Updated: ${status}`,
-                message: `${job.companyName} updated "${job.title}" for ${student.name} to ${status}${
-                  interviewDate ? ` (${interviewDate})` : ''
-                }.`,
+                message: `${job.companyName} updated "${job.title}" for ${student.name} to ${status}${interviewDate ? ` (${interviewDate})` : ''}.`,
                 timestamp: 'Just now',
                 read: false,
                 category: 'application',
@@ -1029,14 +1202,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : prev.activities,
     }));
     pushToast(`Candidate status updated to ${status}.`);
+    return true;
   };
 
-  const withdrawApplication = (appId: string) => {
+  const withdrawApplication: AppContextValue['withdrawApplication'] = async (appId) => {
+    if (session) {
+      if (session.role !== 'student' || !liveStudent) {
+        pushToast('Only the student who submitted this application can withdraw it.', 'error');
+        return false;
+      }
+
+      const { data, error } = await supabase
+        .from('applications')
+        .delete()
+        .eq('id', appId)
+        .eq('student_id', liveStudent.id)
+        .select('id')
+        .maybeSingle();
+
+      if (error || !data) {
+        pushToast('Could not withdraw application: ' + (error?.message || 'The application was not found or permission was denied.'), 'error');
+        return false;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        applications: prev.applications.filter((application) => application.id !== appId),
+      }));
+      pushToast('Application withdrawn from Supabase.', 'info');
+      return true;
+    }
+
     setState((prev) => ({
       ...prev,
-      applications: prev.applications.filter((a) => a.id !== appId),
+      applications: prev.applications.filter((application) => application.id !== appId),
     }));
     pushToast('Application withdrawn.', 'info');
+    return true;
   };
 
   const submitAssessmentAttempt = (
