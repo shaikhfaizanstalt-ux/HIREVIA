@@ -23,7 +23,7 @@ HireVia is an actively developed project. The website should only present inform
 
 ## Development
 
-The active integration branch is `main`. Changes intended for the current website should be merged into `main` before deployment.
+The active integration branch is `main`. Changes intended for the current website should be merged into `main` before deployment. The production build is deployed from this branch.
 
 For local development:
 
