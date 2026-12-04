@@ -93,6 +93,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       const { error: profileError } = await (supabase as any).from('profiles').update({ avatar_url: data.publicUrl }).eq('id', session.userId);
       if (profileError) throw profileError;
       setAvatarUrl(data.publicUrl);
+      window.dispatchEvent(new CustomEvent('hirevia:avatar-updated', { detail: data.publicUrl }));
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Could not update your profile picture.');
     } finally {
