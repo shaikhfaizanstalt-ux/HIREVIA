@@ -791,8 +791,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           deadline: job.deadline,
           description: job.description,
           responsibilities: job.responsibilities,
-          is_active: job.isActive,
-          approval_status: job.approvalStatus,
+          // Recruiter submissions always enter the admin review queue.
+          // The database trigger enforces the same rule for non-admin users.
+          is_active: false,
+          approval_status: 'Pending',
         })
         .select('*, companies(name, initials)')
         .single();
