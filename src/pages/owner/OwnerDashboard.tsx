@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, ShieldOff, Crown, RefreshCw } from 'lucide-react';
+import { ShieldCheck, ShieldOff, Crown, RefreshCw, Lock } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 type AccountRow = {
@@ -16,6 +16,8 @@ export const OwnerDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [currentUserId, setCurrentUserId] = useState('');
 
   const loadAccounts = async () => {
     setLoading(true);
@@ -26,7 +28,14 @@ export const OwnerDashboard: React.FC = () => {
     setLoading(false);
   };
 
-  useEffect(() => { void loadAccounts(); }, []);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) setCurrentUserId(data.user?.id || '');
+    });
+    void loadAccounts();
+    return () => { active = false; };
+  }, []);
 
   const changeAdmin = async (account: AccountRow) => {
     const makeAdmin = account.role !== 'admin';
@@ -37,12 +46,18 @@ export const OwnerDashboard: React.FC = () => {
     );
     if (!confirmed) return;
     setWorkingId(account.id);
+    setError('');
+    setNotice('');
     const { error: changeError } = await (supabase as any).rpc('owner_set_platform_admin', {
       target_profile_id: account.id,
       make_admin: makeAdmin,
     });
-    if (changeError) setError(changeError.message);
-    else await loadAccounts();
+    if (changeError) {
+      setError(`Could not ${makeAdmin ? 'grant' : 'remove'} administrator access: ${changeError.message}`);
+    } else {
+      setNotice(makeAdmin ? `${account.full_name || account.email} is now a Platform Admin.` : `Admin access removed from ${account.full_name || account.email}.`);
+      await loadAccounts();
+    }
     setWorkingId('');
   };
 
@@ -81,7 +96,8 @@ export const OwnerDashboard: React.FC = () => {
           <h2 className="font-bold">Account & Admin Access</h2>
           <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>Only the Project Owner can change platform administrator access.</p>
         </div>
-        {error && <p className="px-5 py-3 text-sm" style={{ color: 'var(--status-danger)' }}>{error}</p>}
+        {error && <p role="alert" className="px-5 py-3 text-sm" style={{ color: 'var(--status-danger)' }}>{error}</p>}
+        {notice && <p role="status" className="px-5 py-3 text-sm" style={{ color: 'var(--status-success, #22c55e)' }}>{notice}</p>}
         {loading ? (
           <p className="p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>Loading platform accounts…</p>
         ) : accounts.length === 0 ? (
@@ -95,7 +111,11 @@ export const OwnerDashboard: React.FC = () => {
                   <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{account.email}</p>
                   <p className="text-[11px] mt-1 capitalize" style={{ color: 'var(--text-secondary)' }}>Role: {account.role} · Status: {account.account_status || 'Active'}</p>
                 </div>
-                {account.role === 'admin' ? (
+                {account.id === currentUserId ? (
+                  <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold" style={{ borderColor: 'var(--border-color)', color: 'var(--accent-primary)' }}>
+                    <Lock className="w-4 h-4" /> Project Owner — protected
+                  </span>
+                ) : account.role === 'admin' ? (
                   <button type="button" disabled={workingId === account.id} onClick={() => void changeAdmin(account)} className="inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ borderColor: 'var(--border-color)', color: 'var(--status-danger)' }}>
                     <ShieldOff className="w-4 h-4" /> {workingId === account.id ? 'Updating…' : 'Remove Admin'}
                   </button>
