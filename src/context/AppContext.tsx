@@ -187,6 +187,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [theme]);
 
+  // Load platform-wide organization records from Supabase for authenticated admins.
+  useEffect(() => {
+    if (session?.role !== 'admin') return;
+    let cancelled = false;
+    const loadGovernanceRecords = async () => {
+      const [{ data: companyRows, error: companyError }, { data: collegeRows, error: collegeError }] = await Promise.all([
+        supabase.from('companies').select('*').order('created_at', { ascending: false }),
+        supabase.from('colleges').select('*').order('created_at', { ascending: false }),
+      ]);
+      if (cancelled) return;
+      if (companyError) pushToast('Could not load company verification queue: ' + companyError.message, 'error');
+      else if (companyRows) setState(prev => ({ ...prev, companies: companyRows.map(row => ({
+        id: row.id, name: row.name, initials: row.initials, industry: row.industry, location: row.location,
+        website: row.website, size: row.size, description: row.description || '', recruiterName: row.recruiter_name,
+        recruiterEmail: row.recruiter_email, verified: row.verified, accountStatus: row.account_status,
+      })) }));
+      if (collegeError) pushToast('Could not load college verification queue: ' + collegeError.message, 'error');
+      else if (collegeRows) setState(prev => ({ ...prev, colleges: collegeRows.map(row => ({
+        id: row.id, name: row.name, shortName: row.short_name, location: row.location,
+        coordinatorName: row.coordinator_name || '', coordinatorEmail: row.coordinator_email || '',
+        establishedYear: row.established_year || 0, departments: row.departments || [],
+        verified: row.verified, accountStatus: row.account_status,
+      })) }));
+    };
+    void loadGovernanceRecords();
+    return () => { cancelled = true; };
+  }, [session?.role]);
+
   // Persist demo store
   useEffect(() => {
     try {
@@ -1013,26 +1041,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast(`Account ${accountStatus.toLowerCase()}.`);
   };
 
-  const toggleCompanyVerified = (companyId: string) => {
-    setState((prev) => ({
-      ...prev,
-      companies: prev.companies.map((c) =>
-        c.id === companyId ? { ...c, verified: !c.verified } : c
-      ),
-      activities: appendActivity('Platform Admin', 'admin', 'Updated recruiter verification badge', prev),
-    }));
-    pushToast('Recruiter verification status updated.');
+  const toggleCompanyVerified = async (companyId: string) => {
+    if (session?.role !== 'admin') { pushToast('Only an authenticated platform admin can verify companies.', 'error'); return; }
+    const company = state.companies.find(c => c.id === companyId);
+    if (!company) return;
+    const nextVerified = !company.verified;
+    const { error } = await supabase.from('companies').update({ verified: nextVerified, updated_at: new Date().toISOString() }).eq('id', companyId);
+    if (error) { pushToast('Company verification failed: ' + error.message, 'error'); return; }
+    setState(prev => ({ ...prev, companies: prev.companies.map(c => c.id === companyId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', nextVerified ? 'Verified company ' + company.name : 'Revoked company verification for ' + company.name, prev) }));
+    pushToast(nextVerified ? 'Company verified successfully.' : 'Company verification revoked.');
   };
 
-  const toggleCollegeVerified = (collegeId: string) => {
-    setState((prev) => ({
-      ...prev,
-      colleges: prev.colleges.map((c) =>
-        c.id === collegeId ? { ...c, verified: !c.verified } : c
-      ),
-      activities: appendActivity('Platform Admin', 'admin', 'Updated college accreditation status', prev),
-    }));
-    pushToast('College verification status updated.');
+  const toggleCollegeVerified = async (collegeId: string) => {
+    if (session?.role !== 'admin') { pushToast('Only an authenticated platform admin can verify colleges.', 'error'); return; }
+    const college = state.colleges.find(c => c.id === collegeId);
+    if (!college) return;
+    const nextVerified = !college.verified;
+    const { error } = await supabase.from('colleges').update({ verified: nextVerified, updated_at: new Date().toISOString() }).eq('id', collegeId);
+    if (error) { pushToast('College verification failed: ' + error.message, 'error'); return; }
+    setState(prev => ({ ...prev, colleges: prev.colleges.map(c => c.id === collegeId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', nextVerified ? 'Verified college ' + college.name : 'Revoked college verification for ' + college.name, prev) }));
+    pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
   };
 
   const setJobApproval = (
