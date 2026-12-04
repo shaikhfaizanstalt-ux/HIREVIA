@@ -10,7 +10,6 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { DEMO_AVATAR_STUDENT } from '../../data/mockData';
 import { StatusIndicator } from '../../components/StatusIndicator';
 
 export const StudentProfile: React.FC = () => {
@@ -162,13 +161,9 @@ export const StudentProfile: React.FC = () => {
       >
         {!editing ? (
           <div className="flex flex-col md:flex-row gap-6 items-start">
-            <img
-              src={activeStudent.avatarUrl || DEMO_AVATAR_STUDENT}
-              alt={activeStudent.name}
-              referrerPolicy="no-referrer"
-              className="w-24 h-24 rounded-xl object-cover border shrink-0"
-              style={{ borderColor: 'var(--border-color)' }}
-            />
+            <div className="w-24 h-24 rounded-xl border shrink-0 grid place-items-center text-2xl font-bold" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)', color: 'var(--accent-primary)' }} aria-label={activeStudent.name + ' profile placeholder'}>
+              {activeStudent.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}
+            </div>
             <div className="flex-1 min-w-0 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
