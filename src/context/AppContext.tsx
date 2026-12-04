@@ -33,6 +33,7 @@ import {
   INITIAL_STUDENTS,
 } from '../data/mockData';
 import { supabase } from '../lib/supabase';
+import type { Database } from '../types/database';
 
 interface StoredState {
   students: StudentRecord[];
@@ -97,9 +98,9 @@ interface AppContextValue extends StoredState {
   activeCollege: CollegeRecord;
   updateStudentProfile: (studentId: string, patch: Partial<StudentRecord>) => void;
   updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => void;
-  createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => void;
-  updateJob: (jobId: string, patch: Partial<JobListing>) => void;
-  deleteJob: (jobId: string) => void;
+  createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
+  updateJob: (jobId: string, patch: Partial<JobListing>) => Promise<boolean>;
+  deleteJob: (jobId: string) => Promise<boolean>;
   applyToJob: (jobId: string, coverNote: string) => { ok: boolean; message: string };
   updateApplicationStatus: (appId: string, status: ApplicationStatus, interviewDate?: string) => void;
   withdrawApplication: (appId: string) => void;
@@ -112,7 +113,7 @@ interface AppContextValue extends StoredState {
   setAccountStatus: (entity: 'student' | 'company' | 'college', id: string, status: AccountStatus) => void;
   toggleCompanyVerified: (companyId: string) => void;
   toggleCollegeVerified: (collegeId: string) => void;
-  setJobApproval: (jobId: string, status: JobApprovalStatus, rejectionReason?: string) => void;
+  setJobApproval: (jobId: string, status: JobApprovalStatus, rejectionReason?: string) => Promise<boolean>;
   resolveReport: (reportId: string, status: 'Resolved' | 'Dismissed') => void;
   markNotificationRead: (notifId: string) => void;
   markAllNotificationsRead: (role: UserRole) => void;
@@ -120,6 +121,34 @@ interface AppContextValue extends StoredState {
   toasts: ToastMessage[];
   pushToast: (text: string, variant?: ToastMessage['variant']) => void;
   dismissToast: (id: string) => void;
+}
+
+type JobRowWithCompany = Database['public']['Tables']['jobs']['Row'] & {
+  companies: Pick<Database['public']['Tables']['companies']['Row'], 'name' | 'initials'> | null;
+};
+
+function mapJobRow(row: JobRowWithCompany): JobListing {
+  return {
+    id: row.id,
+    companyId: row.company_id,
+    companyName: row.companies?.name || 'Company',
+    companyInitials: row.companies?.initials || 'CO',
+    title: row.title,
+    type: row.type,
+    workMode: row.work_mode,
+    location: row.location,
+    compensation: row.compensation,
+    requiredSkills: row.required_skills || [],
+    eligibilityCriteria: row.eligibility_criteria,
+    minCgpa: Number(row.min_cgpa),
+    deadline: row.deadline,
+    postedAt: row.posted_at,
+    description: row.description,
+    responsibilities: row.responsibilities || [],
+    isActive: row.is_active,
+    approvalStatus: row.approval_status,
+    rejectionReason: row.rejection_reason || undefined,
+  };
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -404,6 +433,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
 
+
+  // Load job listings from Supabase for authenticated workspaces.
+  // RLS controls which jobs each signed-in role can see.
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    setState((prev) => ({ ...prev, jobs: [] }));
+
+    const loadJobs = async () => {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('*, companies(name, initials)')
+        .order('posted_at', { ascending: false });
+
+      if (cancelled) return;
+      if (error) {
+        pushToast('Could not load job postings from Supabase: ' + error.message, 'error');
+        return;
+      }
+
+      const liveJobs = (data || []).map((row) =>
+        mapJobRow(row as unknown as JobRowWithCompany)
+      );
+      setState((prev) => ({ ...prev, jobs: liveJobs }));
+    };
+
+    void loadJobs();
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.role, session?.userId]);
 
   const toggleTheme = () => {
     setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -709,62 +769,146 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast('Company profile updated.');
   };
 
-  const createJob = (job: Omit<JobListing, 'id' | 'postedAt'>) => {
+  const createJob = async (job: Omit<JobListing, 'id' | 'postedAt'>): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'recruiter' || !liveCompany || liveCompany.id !== job.companyId) {
+        pushToast('Your signed-in recruiter account is not linked to this company.', 'error');
+        return false;
+      }
+
+      const { data, error } = await supabase
+        .from('jobs')
+        .insert({
+          company_id: liveCompany.id,
+          title: job.title,
+          type: job.type,
+          work_mode: job.workMode,
+          location: job.location,
+          compensation: job.compensation,
+          required_skills: job.requiredSkills,
+          eligibility_criteria: job.eligibilityCriteria,
+          min_cgpa: job.minCgpa,
+          deadline: job.deadline,
+          description: job.description,
+          responsibilities: job.responsibilities,
+          is_active: job.isActive,
+          approval_status: job.approvalStatus,
+        })
+        .select('*, companies(name, initials)')
+        .single();
+
+      if (error || !data) {
+        pushToast('Could not create job posting: ' + (error?.message || 'No record returned.'), 'error');
+        return false;
+      }
+
+      const savedJob = mapJobRow(data as unknown as JobRowWithCompany);
+      setState((prev) => ({ ...prev, jobs: [savedJob, ...prev.jobs] }));
+      pushToast('Job posting saved to Supabase.');
+      return true;
+    }
+
     const newJob: JobListing = {
       ...job,
       id: `job-${Date.now()}`,
-      postedAt: '2026-12-01',
+      postedAt: new Date().toISOString().slice(0, 10),
     };
-    setState((prev) => ({
-      ...prev,
-      jobs: [newJob, ...prev.jobs],
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          recipientRole: job.approvalStatus === 'Approved' ? 'student' : 'admin',
-          title:
-            job.approvalStatus === 'Approved'
-              ? `New Opportunity: ${job.title}`
-              : `New Job Pending Review: ${job.title}`,
-          message:
-            job.approvalStatus === 'Approved'
-              ? `${job.companyName} published a new ${job.type} opening in ${job.location}.`
-              : `${job.companyName} submitted "${job.title}" for administrative compliance approval.`,
-          timestamp: 'Just now',
-          read: false,
-          category: job.approvalStatus === 'Approved' ? 'application' : 'admin',
-        },
-        ...prev.notifications,
-      ],
-      activities: appendActivity(
-        activeCompany.recruiterName,
-        'recruiter',
-        `Published job posting "${job.title}" (${job.approvalStatus})`,
-        prev
-      ),
-    }));
-    pushToast(
-      job.approvalStatus === 'Approved'
-        ? 'Job published and now visible in the Student Job Portal.'
-        : 'Job submitted to Admin Approval queue.'
-    );
+    setState((prev) => ({ ...prev, jobs: [newJob, ...prev.jobs] }));
+    pushToast('Job posting saved.');
+    return true;
   };
 
-  const updateJob = (jobId: string, patch: Partial<JobListing>) => {
+  const updateJob = async (jobId: string, patch: Partial<JobListing>): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'recruiter' || !liveCompany) {
+        pushToast('Only the recruiter linked to this company can edit its job postings.', 'error');
+        return false;
+      }
+
+      const dbPatch: Database['public']['Tables']['jobs']['Update'] = {
+        updated_at: new Date().toISOString(),
+      };
+      if (patch.title !== undefined) dbPatch.title = patch.title;
+      if (patch.type !== undefined) dbPatch.type = patch.type;
+      if (patch.workMode !== undefined) dbPatch.work_mode = patch.workMode;
+      if (patch.location !== undefined) dbPatch.location = patch.location;
+      if (patch.compensation !== undefined) dbPatch.compensation = patch.compensation;
+      if (patch.requiredSkills !== undefined) dbPatch.required_skills = patch.requiredSkills;
+      if (patch.eligibilityCriteria !== undefined) dbPatch.eligibility_criteria = patch.eligibilityCriteria;
+      if (patch.minCgpa !== undefined) dbPatch.min_cgpa = patch.minCgpa;
+      if (patch.deadline !== undefined) dbPatch.deadline = patch.deadline;
+      if (patch.description !== undefined) dbPatch.description = patch.description;
+      if (patch.responsibilities !== undefined) dbPatch.responsibilities = patch.responsibilities;
+      if (patch.isActive !== undefined) dbPatch.is_active = patch.isActive;
+      if (patch.approvalStatus !== undefined) dbPatch.approval_status = patch.approvalStatus;
+      if (patch.rejectionReason !== undefined) dbPatch.rejection_reason = patch.rejectionReason ?? null;
+
+      const { data, error } = await supabase
+        .from('jobs')
+        .update(dbPatch)
+        .eq('id', jobId)
+        .eq('company_id', liveCompany.id)
+        .select('*, companies(name, initials)')
+        .maybeSingle();
+
+      if (error || !data) {
+        pushToast('Could not update job posting: ' + (error?.message || 'The job was not found or you do not have permission.'), 'error');
+        return false;
+      }
+
+      const savedJob = mapJobRow(data as unknown as JobRowWithCompany);
+      setState((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((job) => job.id === jobId ? savedJob : job),
+      }));
+      pushToast('Job posting updated in Supabase.');
+      return true;
+    }
+
     setState((prev) => ({
       ...prev,
-      jobs: prev.jobs.map((j) => (j.id === jobId ? { ...j, ...patch } : j)),
+      jobs: prev.jobs.map((job) => job.id === jobId ? { ...job, ...patch } : job),
     }));
     pushToast('Job listing updated.');
+    return true;
   };
 
-  const deleteJob = (jobId: string) => {
+  const deleteJob = async (jobId: string): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'recruiter' || !liveCompany) {
+        pushToast('Only the recruiter linked to this company can close its job postings.', 'error');
+        return false;
+      }
+
+      // Close rather than physically delete: applications and their history must be retained.
+      const { data, error } = await supabase
+        .from('jobs')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('id', jobId)
+        .eq('company_id', liveCompany.id)
+        .select('id')
+        .maybeSingle();
+
+      if (error || !data) {
+        pushToast('Could not close job posting: ' + (error?.message || 'The job was not found or you do not have permission.'), 'error');
+        return false;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((job) => job.id === jobId ? { ...job, isActive: false } : job),
+      }));
+      pushToast('Job posting closed. Existing application history was retained.', 'info');
+      return true;
+    }
+
     setState((prev) => ({
       ...prev,
-      jobs: prev.jobs.filter((j) => j.id !== jobId),
-      applications: prev.applications.filter((a) => a.jobId !== jobId),
+      jobs: prev.jobs.filter((job) => job.id !== jobId),
+      applications: prev.applications.filter((application) => application.jobId !== jobId),
     }));
     pushToast('Job listing removed.', 'info');
+    return true;
   };
 
   const applyToJob = (jobId: string, coverNote: string): { ok: boolean; message: string } => {
@@ -1051,46 +1195,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
   };
 
-  const setJobApproval = (
+  const setJobApproval = async (
     jobId: string,
     approvalStatus: JobApprovalStatus,
     rejectionReason?: string
-  ) => {
-    const job = state.jobs.find((j) => j.id === jobId);
+  ): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'admin') {
+        pushToast('Only an authenticated platform admin can review job postings.', 'error');
+        return false;
+      }
+
+      const { data, error } = await supabase
+        .from('jobs')
+        .update({
+          approval_status: approvalStatus,
+          is_active: approvalStatus === 'Approved',
+          rejection_reason: approvalStatus === 'Rejected' ? rejectionReason || null : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', jobId)
+        .select('*, companies(name, initials)')
+        .maybeSingle();
+
+      if (error || !data) {
+        pushToast('Could not update job approval: ' + (error?.message || 'The job was not found or you do not have permission.'), 'error');
+        return false;
+      }
+
+      const savedJob = mapJobRow(data as unknown as JobRowWithCompany);
+      setState((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((job) => job.id === jobId ? savedJob : job),
+      }));
+      pushToast(`Job posting ${approvalStatus.toLowerCase()} in Supabase.`);
+      return true;
+    }
+
+    const job = state.jobs.find((item) => item.id === jobId);
     setState((prev) => ({
       ...prev,
-      jobs: prev.jobs.map((j) =>
-        j.id === jobId
-          ? {
-              ...j,
-              approvalStatus,
-              isActive: approvalStatus === 'Approved',
-              rejectionReason: approvalStatus === 'Rejected' ? rejectionReason : undefined,
-            }
-          : j
-      ),
+      jobs: prev.jobs.map((item) => item.id === jobId
+        ? {
+            ...item,
+            approvalStatus,
+            isActive: approvalStatus === 'Approved',
+            rejectionReason: approvalStatus === 'Rejected' ? rejectionReason : undefined,
+          }
+        : item),
       notifications: job
-        ? [
-            {
-              id: `notif-${Date.now()}`,
-              recipientRole: 'recruiter',
-              title: `Job ${approvalStatus}: ${job.title}`,
-              message:
-                approvalStatus === 'Approved'
-                  ? `Your job posting "${job.title}" is now live in the Student Job Portal.`
-                  : `Your job posting "${job.title}" was marked ${approvalStatus}.`,
-              timestamp: 'Just now',
-              read: false,
-              category: 'admin',
-            },
-            ...prev.notifications,
-          ]
+        ? [{
+            id: `notif-${Date.now()}`,
+            recipientRole: 'recruiter',
+            title: `Job ${approvalStatus}: ${job.title}`,
+            message: approvalStatus === 'Approved'
+              ? `Your job posting "${job.title}" is now live in the Student Job Portal.`
+              : `Your job posting "${job.title}" was marked ${approvalStatus}.`,
+            timestamp: 'Just now',
+            read: false,
+            category: 'admin',
+          }, ...prev.notifications]
         : prev.notifications,
       activities: job
         ? appendActivity('Platform Admin', 'admin', `${approvalStatus} job "${job.title}"`, prev)
         : prev.activities,
     }));
     pushToast(`Job posting ${approvalStatus.toLowerCase()}.`);
+    return true;
   };
 
   const resolveReport = (reportId: string, status: 'Resolved' | 'Dismissed') => {
