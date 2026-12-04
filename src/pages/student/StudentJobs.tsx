@@ -64,10 +64,10 @@ export const StudentJobs: React.FC = () => {
     }
   };
 
-  const handleApply = (e: React.FormEvent) => {
+  const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJob) return;
-    const res = applyToJob(selectedJob.id, coverNote);
+    const res = await applyToJob(selectedJob.id, coverNote);
     if (res.ok) {
       setCoverNote('');
     }
