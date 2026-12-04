@@ -59,7 +59,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   useEffect(() => {
     let active = true;
     if (!session?.userId) { setAvatarUrl(''); return; }
-    void supabase.from('profiles').select('avatar_url').eq('id', session.userId).maybeSingle()
+    void (supabase as any).from('profiles').select('avatar_url').eq('id', session.userId).maybeSingle()
       .then(({ data }) => { if (active) setAvatarUrl(data?.avatar_url || ''); });
     return () => { active = false; };
   }, [session?.userId]);
