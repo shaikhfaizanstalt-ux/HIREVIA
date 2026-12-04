@@ -5,7 +5,7 @@ import { useApp } from '../../context/AppContext';
 import { JobListing, JobType, WorkMode } from '../../types';
 
 export const RecruiterManageJobs: React.FC = () => {
-  const { activeCompany, jobs, applications, createJob, updateJob, deleteJob, pushToast } = useApp();
+  const { activeCompany, jobs, applications, createJob, updateJob, deleteJob, pushToast, session } = useApp();
 
   const [tab, setTab] = useState<'active' | 'expired' | 'pending'>('active');
   const [modalOpen, setModalOpen] = useState(false);
