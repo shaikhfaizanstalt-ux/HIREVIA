@@ -65,7 +65,7 @@ export const RecruiterManageJobs: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSaveJob = (e: React.FormEvent) => {
+  const handleSaveJob = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) {
       pushToast('Please provide a job title and role description.', 'error');
@@ -77,43 +77,42 @@ export const RecruiterManageJobs: React.FC = () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (editingJob) {
-      updateJob(editingJob.id, {
-        title: title.trim(),
-        type,
-        workMode,
-        location: location.trim(),
-        compensation: compensation.trim(),
-        requiredSkills: parsedSkills,
-        minCgpa: Number(minCgpa) || 7.0,
-        eligibilityCriteria: eligibilityCriteria.trim(),
-        deadline,
-        description: description.trim(),
-      });
-    } else {
-      createJob({
-        companyId: activeCompany.id,
-        companyName: activeCompany.name,
-        companyInitials: activeCompany.initials,
-        title: title.trim(),
-        type,
-        workMode,
-        location: location.trim(),
-        compensation: compensation.trim(),
-        requiredSkills: parsedSkills,
-        eligibilityCriteria: eligibilityCriteria.trim(),
-        minCgpa: Number(minCgpa) || 7.0,
-        deadline,
-        description: description.trim(),
-        responsibilities: [
-          'Collaborate with senior engineers on production architecture and testing.',
-          'Deliver well-documented, peer-reviewed code across sprints.',
-        ],
-        isActive: true,
-        approvalStatus: publishMode,
-      });
-    }
-    setModalOpen(false);
+    const saved = editingJob
+      ? await updateJob(editingJob.id, {
+          title: title.trim(),
+          type,
+          workMode,
+          location: location.trim(),
+          compensation: compensation.trim(),
+          requiredSkills: parsedSkills,
+          minCgpa: Number(minCgpa) || 7.0,
+          eligibilityCriteria: eligibilityCriteria.trim(),
+          deadline,
+          description: description.trim(),
+        })
+      : await createJob({
+          companyId: activeCompany.id,
+          companyName: activeCompany.name,
+          companyInitials: activeCompany.initials,
+          title: title.trim(),
+          type,
+          workMode,
+          location: location.trim(),
+          compensation: compensation.trim(),
+          requiredSkills: parsedSkills,
+          eligibilityCriteria: eligibilityCriteria.trim(),
+          minCgpa: Number(minCgpa) || 7.0,
+          deadline,
+          description: description.trim(),
+          responsibilities: [
+            'Collaborate with senior engineers on production architecture and testing.',
+            'Deliver well-documented, peer-reviewed code across sprints.',
+          ],
+          isActive: true,
+          approvalStatus: publishMode,
+        });
+
+    if (saved) setModalOpen(false);
   };
 
   return (
