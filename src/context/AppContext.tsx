@@ -335,7 +335,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             avatarUrl: row.avatar_url || undefined,
             headline: row.headline || '',
             bio: row.bio || '',
-            education: Array.isArray(row.education) ? row.education as StudentRecord['education'] : [],
+            education: Array.isArray(row.education) ? row.education as unknown as StudentRecord['education'] : [],
             technicalSkills: row.technical_skills || [],
             softSkills: row.soft_skills || [],
             resumeFileName: row.resume_file_name || '',
@@ -739,7 +739,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateCompanyProfile = (companyId: string, patch: Partial<CompanyRecord>) => {
     if (session?.role === 'recruiter' && liveCompany?.id === companyId) {
-      const dbPatch: Record<string, unknown> = {};
+      const dbPatch: Database['public']['Tables']['companies']['Update'] = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.industry !== undefined) dbPatch.industry = patch.industry;
       if (patch.location !== undefined) dbPatch.location = patch.location;
