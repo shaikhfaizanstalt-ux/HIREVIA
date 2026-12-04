@@ -128,10 +128,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       };
     }
     return {
-      name: session?.role === 'admin' ? session.name : 'Platform Administrator',
-      subtitle: session?.role === 'admin' ? session.email : 'Hirevia Operations',
+      name: roleLabel === 'Project Owner' ? (session?.name || 'Project Owner') : session?.role === 'admin' ? session.name : 'Platform Administrator',
+      subtitle: roleLabel === 'Project Owner' ? (session?.email || 'Project governance') : session?.role === 'admin' ? session.email : 'Hirevia Operations',
       avatar: avatarUrl,
-      initials: (session?.role === 'admin' ? session.name : 'Admin').split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+      initials: (roleLabel === 'Project Owner' ? (session?.name || 'Project Owner') : session?.role === 'admin' ? session.name : 'Admin').split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
     };
   })();
 
