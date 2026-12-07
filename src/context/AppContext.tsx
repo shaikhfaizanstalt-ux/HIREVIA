@@ -1441,8 +1441,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nextVerified = !company.verified;
     const { error } = await supabase.from('companies').update({ verified: nextVerified, updated_at: new Date().toISOString() }).eq('id', companyId);
     if (error) { pushToast('Company verification failed: ' + error.message, 'error'); return; }
-    setState(prev => ({ ...prev, companies: prev.companies.map(c => c.id === companyId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', nextVerified ? 'Verified company ' + company.name : 'Revoked company verification for ' + company.name, prev) }));
-    pushToast(nextVerified ? 'Company verified successfully.' : 'Company verification revoked.');
+    const { data: authData } = await supabase.auth.getUser();
+    const auditAction = (nextVerified ? 'Verified company ' : 'Revoked company verification for ') + company.name + ' (company ' + companyId + ')';
+    const { error: auditError } = await supabase.from('platform_activities').insert({
+      actor_profile_id: authData.user?.id || session.userId, actor: session.name, role: 'admin', action: auditAction,
+    });
+    setState(prev => ({ ...prev, companies: prev.companies.map(c => c.id === companyId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', auditAction, prev) }));
+    if (auditError) pushToast('Company verification saved, but audit logging failed: ' + auditError.message, 'error');
+    else pushToast(nextVerified ? 'Company verified successfully.' : 'Company verification revoked.');
   };
 
   const toggleCollegeVerified = async (collegeId: string) => {
@@ -1452,8 +1458,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nextVerified = !college.verified;
     const { error } = await supabase.from('colleges').update({ verified: nextVerified, updated_at: new Date().toISOString() }).eq('id', collegeId);
     if (error) { pushToast('College verification failed: ' + error.message, 'error'); return; }
-    setState(prev => ({ ...prev, colleges: prev.colleges.map(c => c.id === collegeId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', nextVerified ? 'Verified college ' + college.name : 'Revoked college verification for ' + college.name, prev) }));
-    pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
+    const { data: authData } = await supabase.auth.getUser();
+    const auditAction = (nextVerified ? 'Verified college ' : 'Revoked college verification for ') + college.name + ' (college ' + collegeId + ')';
+    const { error: auditError } = await supabase.from('platform_activities').insert({
+      actor_profile_id: authData.user?.id || session.userId, actor: session.name, role: 'admin', action: auditAction,
+    });
+    setState(prev => ({ ...prev, colleges: prev.colleges.map(c => c.id === collegeId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', auditAction, prev) }));
+    if (auditError) pushToast('College verification saved, but audit logging failed: ' + auditError.message, 'error');
+    else pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
   };
 
   const setJobApproval = async (
