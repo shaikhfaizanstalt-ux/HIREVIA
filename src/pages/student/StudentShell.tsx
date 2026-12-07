@@ -4,6 +4,7 @@ import {
   Bell,
   Briefcase,
   ClipboardCheck,
+  BookOpen,
   FileCheck2,
   LayoutDashboard,
   Settings,
@@ -16,6 +17,7 @@ import { StudentApplications } from './StudentApplications';
 import { StudentAssessments } from './StudentAssessments';
 import { StudentDashboard } from './StudentDashboard';
 import { StudentJobs } from './StudentJobs';
+import { StudentInterviewPrep } from './StudentInterviewPrep';
 import { StudentNotifications } from './StudentNotifications';
 import { StudentProfile } from './StudentProfile';
 
@@ -31,6 +33,7 @@ export const StudentShell: React.FC = () => {
     { label: 'Find Jobs', to: '/student/jobs', icon: Briefcase },
     { label: 'My Applications', to: '/student/applications', icon: FileCheck2 },
     { label: 'Assessments', to: '/student/assessments', icon: ClipboardCheck },
+    { label: 'Interview Prep', to: '/student/interview-prep', icon: BookOpen },
     { label: 'Notifications', to: '/student/notifications', icon: Bell, badge: unreadCount },
     { label: 'Settings', to: '/student/settings', icon: Settings },
   ];
@@ -43,6 +46,7 @@ export const StudentShell: React.FC = () => {
         <Route path="jobs" element={<StudentJobs />} />
         <Route path="applications" element={<StudentApplications />} />
         <Route path="assessments" element={<StudentAssessments />} />
+        <Route path="interview-prep" element={<StudentInterviewPrep />} />
         <Route path="notifications" element={<StudentNotifications />} />
         <Route path="settings" element={<RoleSettingsView role="student" />} />
       </Routes>
