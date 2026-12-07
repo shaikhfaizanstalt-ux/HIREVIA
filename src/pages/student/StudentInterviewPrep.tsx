@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useApp } from '../../context/AppContext';
 import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { INTERVIEW_QUESTION_BANK, InterviewCategory, InterviewDifficulty } from '../../data/interviewQuestionBank';
 
@@ -6,9 +7,9 @@ const CATEGORIES: Array<'All' | InterviewCategory> = ['All', 'Technical', 'HR', 
 const DIFFICULTIES: Array<'All' | InterviewDifficulty> = ['All', 'Beginner', 'Intermediate', 'Advanced'];
 const STORAGE_KEY = 'hirevia_interview_prep_reviewed_v1';
 
-function loadReviewed(): string[] {
+function loadReviewed(storageKey: string): string[] {
   try {
-    const value = localStorage.getItem(STORAGE_KEY);
+    const value = localStorage.getItem(storageKey);
     const parsed: unknown = value ? JSON.parse(value) : [];
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
   } catch {
@@ -17,12 +18,18 @@ function loadReviewed(): string[] {
 }
 
 export const StudentInterviewPrep: React.FC = () => {
+  const { session } = useApp();
+  const storageKey = session?.userId ? `${STORAGE_KEY}_${session.userId}` : `${STORAGE_KEY}_anonymous`;
   const [category, setCategory] = useState<'All' | InterviewCategory>('All');
   const [difficulty, setDifficulty] = useState<'All' | InterviewDifficulty>('All');
   const [search, setSearch] = useState('');
   const [currentId, setCurrentId] = useState(INTERVIEW_QUESTION_BANK[0]?.id || '');
   const [answerVisible, setAnswerVisible] = useState(false);
-  const [reviewedIds, setReviewedIds] = useState<string[]>(loadReviewed);
+  const [reviewedIds, setReviewedIds] = useState<string[]>(() => loadReviewed(storageKey));
+
+  useEffect(() => {
+    setReviewedIds(loadReviewed(storageKey));
+  }, [storageKey]);
 
   const filteredQuestions = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -33,9 +40,17 @@ export const StudentInterviewPrep: React.FC = () => {
     );
   }, [category, difficulty, search]);
 
-  const currentIndex = Math.max(0, filteredQuestions.findIndex((item) => item.id === currentId));
+  const matchedIndex = filteredQuestions.findIndex((item) => item.id === currentId);
+  const currentIndex = matchedIndex >= 0 ? matchedIndex : 0;
   const currentQuestion = filteredQuestions[currentIndex];
   const reviewedCount = INTERVIEW_QUESTION_BANK.filter((item) => reviewedIds.includes(item.id)).length;
+
+  useEffect(() => {
+    if (filteredQuestions.length > 0 && matchedIndex < 0) {
+      setCurrentId(filteredQuestions[0].id);
+      setAnswerVisible(false);
+    }
+  }, [filteredQuestions, matchedIndex]);
 
   const selectQuestion = (id: string) => {
     setCurrentId(id);
@@ -53,7 +68,7 @@ export const StudentInterviewPrep: React.FC = () => {
       ? reviewedIds.filter((id) => id !== currentQuestion.id)
       : [...reviewedIds, currentQuestion.id];
     setReviewedIds(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* browser storage may be disabled */ }
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* browser storage may be disabled */ }
   };
 
   return (
