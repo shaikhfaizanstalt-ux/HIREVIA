@@ -67,9 +67,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       if (!active) return;
       if (authError || !user) { setAccessState('denied'); return; }
       const { data: profile, error: profileError } = await supabase
-        .from('profiles').select('role').eq('id', user.id).maybeSingle();
+        .from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
       if (!active) return;
-      if (profileError || profile?.role !== role) {
+      if (profileError || profile?.role !== role || profile.account_status !== 'Active') {
         setAccessState('denied');
         return;
       }
