@@ -23,8 +23,9 @@ export const StudentJobs: React.FC = () => {
   const [selectedJob, setSelectedJob] = useState<JobListing | null>(null);
   const [coverNote, setCoverNote] = useState('');
 
+  const today = new Date().toISOString().slice(0, 10);
   const approvedJobs = jobs.filter(
-    (j) => j.isActive && j.approvalStatus === 'Approved'
+    (j) => j.isActive && j.approvalStatus === 'Approved' && j.deadline >= today
   );
 
   useEffect(() => {
