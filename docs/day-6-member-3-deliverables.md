@@ -111,3 +111,38 @@ The project's warning-level checks include: multiple RLS policies on several tab
 5. QA: run a browser test matrix with dedicated student, recruiter, and admin accounts, including direct URL access and negative permission tests.
 6. Registration: verify Auth confirmation, profile creation, and linked student/company row provisioning for both roles.
 7. Run `npm run lint` and `npm run build` in the project environment; those commands were not available through the GitHub connector in this review.
+
+
+## 7. Day 7 implementation update — 7 December 2026
+
+The following implementation work has now been committed to `main`:
+
+- **Interview Prep UI implemented:** added `src/pages/student/StudentInterviewPrep.tsx`, registered `/student/interview-prep`, and added the Interview Prep student navigation item. It includes category and difficulty filters, text search, question selection, answer reveal, previous/next controls, reviewed-question markers, and progress by category and overall.
+- **Progress persistence:** reviewed question IDs are saved in browser local storage. This is deliberately device/browser-local for this MVP; it is not yet synced to a profile or across devices.
+- **Account suspension/activation persistence:** the admin helper now confirms the current Supabase user and active admin profile, updates the target student/company/college account status in Supabase, synchronizes linked profile account status (and recruiter membership profiles), and records an admin activity event. If audit logging or linked-profile synchronization fails, the UI reports that explicitly rather than claiming full success.
+- **Job decision audit:** successful Supabase-backed approve/reject actions now insert a `platform_activities` row containing the acting admin profile ID and a target-specific action string.
+- **Organization verification audit:** recruiter/company and college verify/unverify actions now also write durable activity events.
+- **Suspended-account route protection:** both `AdminShell` and the shared `DashboardLayout` now require `profiles.account_status = 'Active'` in addition to the matching role. The app session restore path also rejects inactive profiles.
+
+### Updated verification status
+
+These changes were committed, and the existing GitHub Actions CI workflow was observed starting for the latest main-branch commit. The CI result must be checked before treating type-check/build as passed. No browser session was driven and no production account was suspended, verified, or job approval changed as part of this implementation.
+
+The audit records use the existing `platform_activities` table and its existing admin-only RLS policy; no database schema migration was required. The table stores the target identifier inside the action text because the existing schema has no dedicated target-type/target-ID columns.
+
+### Remaining user-run website tests
+
+1. Sign in as a student and open **Interview Prep**. Try all three categories, each difficulty, search, reveal answers, Previous/Next, and mark/unmark reviewed. Refresh and confirm progress remains in the same browser.
+2. Sign in as an admin and suspend a test recruiter/company. Confirm both the organization `account_status` and linked `profiles.account_status` become `Suspended`; confirm that account is denied on refresh. Then reactivate it.
+3. Repeat the suspend/reactivate check for a test student and college account if available.
+4. Approve and reject test jobs; inspect `platform_activities` and confirm the admin actor, action, target ID, and timestamp are recorded.
+5. Verify/unverify a test company and college; confirm corresponding activity records.
+6. Try opening `/admin` with a student account and try opening another role's route directly. Each should redirect to login.
+7. Complete student/recruiter registration, email confirmation, login/logout, and profile-save checks with dedicated test accounts.
+
+### Known remaining limitations / items not changed
+
+- Browser-local Interview Prep progress does not follow a user to another device/browser and can be cleared with browser storage.
+- Suspending an account updates its profile status, so route access is denied on the next workspace check/refresh; an already-open session is not forcibly revoked remotely by this client-side change.
+- Existing Supabase advisor warnings about SECURITY DEFINER function execution, mutable search_path, and overlapping/per-row RLS policies remain. They were not modified because several functions are used by current application authorization and assessment workflows; blanket revocation could break or weaken the application.
+- Registration provisioning and live negative-permission tests still require real browser sessions and test accounts.
