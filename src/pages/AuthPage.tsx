@@ -119,7 +119,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         window.setTimeout(() => navigate(`/${regRole}`), 700);
       }
     } catch (error) {
-      setRegError(error instanceof Error ? error.message : 'Registration failed. Please try again.');
+      const message = error instanceof Error ? error.message : 'Registration failed. Please try again.';
+      const normalized = message.toLowerCase();
+      if (normalized.includes('email rate limit') || normalized.includes('rate limit exceeded')) {
+        setRegError('Too many emails have been requested for HireVia. Please wait before trying again, or contact support if the problem continues.');
+      } else if (normalized.includes('already uses this email')) {
+        setRegError('A student record already exists for this email address. Please contact HireVia support so the existing record can be checked safely.');
+      } else if (normalized.includes('already linked to another college account')) {
+        setRegError('This institution is already linked to another college account. Please contact HireVia support.');
+      } else if (normalized.includes('database error saving new user')) {
+        setRegError('HireVia could not complete account setup. No account should be used until registration succeeds. Please wait a moment and contact support if this continues.');
+      } else {
+        setRegError(message);
+      }
     } finally {
       setIsSubmitting(false);
     }
