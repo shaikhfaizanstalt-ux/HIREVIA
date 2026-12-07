@@ -24,5 +24,6 @@ export const OwnerShell: React.FC = () => {
   if (access === 'denied') return <Navigate to="/login" replace />;
 
   const navItems: NavItem[] = [{ label: 'Governance', to: '/owner', icon: Crown }];
-  return <DashboardLayout role="admin" roleLabel="Project Owner" navItems={navItems}><OwnerDashboard /></DashboardLayout>;
+  // Project Owner is a separate governance permission; the owner account keeps its normal Student role.
+  return <DashboardLayout role="student" roleLabel="Project Owner" navItems={navItems}><OwnerDashboard /></DashboardLayout>;
 };
