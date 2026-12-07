@@ -337,13 +337,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLiveCollege(null);
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, role, full_name, email')
+        .select('id, role, full_name, email, account_status')
         .eq('id', user.id)
         .maybeSingle();
       if (!active) return;
       if (error || !data) {
         setSession(null);
         pushToast('Your account is signed in, but its Hirevia profile could not be loaded. Contact support.', 'error');
+        return;
+      }
+      if (data.account_status !== 'Active') {
+        setSession(null);
+        pushToast('This account is suspended or inactive. Contact a platform administrator.', 'error');
         return;
       }
       const role = data.role as UserRole;
@@ -1362,28 +1367,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast(`Student status set to ${placementStatus}.`);
   };
 
-  const setAccountStatus = (
+  const setAccountStatus = async (
     entity: 'student' | 'company' | 'college',
     id: string,
     accountStatus: AccountStatus
   ) => {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user || session?.role !== 'admin' || session.userId !== authData.user.id) {
+      pushToast('Only a confirmed administrator can change account status.', 'error');
+      return;
+    }
+    const { data: adminProfile, error: adminError } = await supabase
+      .from('profiles').select('role, account_status').eq('id', authData.user.id).maybeSingle();
+    if (adminError || adminProfile?.role !== 'admin' || adminProfile.account_status !== 'Active') {
+      pushToast('Active administrator permissions could not be confirmed.', 'error');
+      return;
+    }
+
+    let table: 'students' | 'companies' | 'colleges' = entity === 'student' ? 'students' : entity === 'company' ? 'companies' : 'colleges';
+    const { data: target, error: targetError } = await (supabase as any)
+      .from(table).select('id, profile_id, name').eq('id', id).maybeSingle();
+    if (targetError || !target) {
+      pushToast('Could not find the account to update: ' + (targetError?.message || 'Record not found.'), 'error');
+      return;
+    }
+
+    const { error: updateError } = await (supabase as any).from(table)
+      .update({ account_status: accountStatus, updated_at: new Date().toISOString() }).eq('id', id);
+    if (updateError) {
+      pushToast('Account status was not saved: ' + updateError.message, 'error');
+      return;
+    }
+
+    let affectedProfileIds: string[] = target.profile_id ? [target.profile_id] : [];
+    if (entity === 'company') {
+      const { data: memberships, error: membershipError } = await supabase
+        .from('company_memberships').select('profile_id').eq('company_id', id);
+      if (membershipError) {
+        pushToast('Company status saved, but recruiter profile access could not be synchronized: ' + membershipError.message, 'error');
+      } else {
+        affectedProfileIds = [...new Set([...affectedProfileIds, ...(memberships || []).map((m) => m.profile_id)])];
+      }
+    }
+    if (affectedProfileIds.length) {
+      const { error: profileUpdateError } = await supabase.from('profiles')
+        .update({ account_status: accountStatus, updated_at: new Date().toISOString() })
+        .in('id', affectedProfileIds);
+      if (profileUpdateError) {
+        pushToast('Organization status saved, but linked sign-in access could not be synchronized: ' + profileUpdateError.message, 'error');
+        return;
+      }
+    }
+
+    const action = `${accountStatus === 'Suspended' ? 'Suspended' : 'Activated'} ${entity} account "${target.name}" (record ${id})`;
+    const { error: auditError } = await supabase.from('platform_activities').insert({
+      actor_profile_id: authData.user.id, actor: session.name, role: 'admin', action,
+    });
     setState((prev) => ({
       ...prev,
-      students:
-        entity === 'student'
-          ? prev.students.map((s) => (s.id === id ? { ...s, accountStatus } : s))
-          : prev.students,
-      companies:
-        entity === 'company'
-          ? prev.companies.map((c) => (c.id === id ? { ...c, accountStatus } : c))
-          : prev.companies,
-      colleges:
-        entity === 'college'
-          ? prev.colleges.map((c) => (c.id === id ? { ...c, accountStatus } : c))
-          : prev.colleges,
-      activities: appendActivity('Platform Admin', 'admin', `Set ${entity} account status to ${accountStatus}`, prev),
+      students: entity === 'student' ? prev.students.map((s) => s.id === id ? { ...s, accountStatus } : s) : prev.students,
+      companies: entity === 'company' ? prev.companies.map((v) => v.id === id ? { ...v, accountStatus } : v) : prev.companies,
+      colleges: entity === 'college' ? prev.colleges.map((v) => v.id === id ? { ...v, accountStatus } : v) : prev.colleges,
+      activities: appendActivity(session.name, 'admin', action, prev),
     }));
-    pushToast(`Account ${accountStatus.toLowerCase()}.`);
+    if (auditError) pushToast('Account status saved, but audit logging failed: ' + auditError.message, 'error');
+    else pushToast(`Account ${accountStatus.toLowerCase()} and linked sign-in access updated.`);
   };
 
   const toggleCompanyVerified = async (companyId: string) => {
@@ -1437,11 +1485,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const savedJob = mapJobRow(data as unknown as JobRowWithCompany);
+      const { data: authData } = await supabase.auth.getUser();
+      const { error: auditError } = await supabase.from('platform_activities').insert({
+        actor_profile_id: authData.user?.id || session.userId,
+        actor: session.name,
+        role: 'admin',
+        action: `${approvalStatus} job "${savedJob.title}" (job ${jobId})`,
+      });
       setState((prev) => ({
         ...prev,
         jobs: prev.jobs.map((job) => job.id === jobId ? savedJob : job),
       }));
-      pushToast(`Job posting ${approvalStatus.toLowerCase()} in Supabase.`);
+      if (auditError) pushToast('Job status saved, but audit logging failed: ' + auditError.message, 'error');
+      else pushToast(`Job posting ${approvalStatus.toLowerCase()} and audit event saved.`);
       return true;
     }
 
