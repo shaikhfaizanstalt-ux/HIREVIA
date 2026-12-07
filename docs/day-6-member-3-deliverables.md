@@ -1,0 +1,113 @@
+# HireVia Day 6 — Member 3 Deliverables
+Date: 7 December 2026
+Branch: main
+
+## 1. Interview preparation question bank
+
+A reusable starter question bank has been added at `src/data/interviewQuestionBank.ts`.
+It contains 15 reviewed starter items: 5 Technical, 5 HR, and 5 Aptitude & Reasoning. Each item has an ID, title, category, difficulty, question, answer, and optional explanation.
+
+The collection is intentionally an interview-preparation study bank, not a timed quiz. HR answers are model structures/examples and should be personalized truthfully by each candidate.
+
+### Coverage
+- Technical: OOP, DBMS, C vs C++, SQL joins, REST/HTTP.
+- HR: self-introduction, strengths, selection rationale, teamwork challenge (STAR), career goals.
+- Aptitude & Reasoning: percentages, ratios, time and work, number series, logical ordering.
+
+## 2. Interview preparation module specification
+
+### Existing product surface
+The student navigation already contains **Assessments** at `/student/assessments`. That feature is a timed multiple-choice assessment runner with attempts and topic performance. The new interview-preparation experience should be a distinct study mode and should not replace or duplicate the timed assessment runner.
+
+### Recommended MVP experience
+1. Add a student navigation entry named **Interview Prep** and route `/student/interview-prep`.
+2. Landing view: three category cards — Technical Interviews, HR Interviews, Aptitude & Reasoning — with question counts.
+3. Browse view: searchable/filterable question list; filters for category and difficulty (Beginner, Intermediate, Advanced).
+4. Study view: show title, category, difficulty, question, and answer. Keep answer collapsed behind “Show answer” initially so learners can practise recall.
+5. Navigation: Previous / Next controls, disabled at list boundaries; preserve the selected category and difficulty while navigating.
+6. Progress: show “Question n of N” and a progress bar for the current filtered set. Persist completed/reviewed question IDs per signed-in student only after a deliberate “Mark as reviewed” action. Do not count merely opening a question as completion.
+7. Empty states: explain when no questions match selected filters and provide a clear reset action.
+8. Accessibility: keyboard-operable controls, visible focus, semantic headings, and answer text that works with screen readers.
+
+### Suggested data contract
+Use the `InterviewQuestion` and `INTERVIEW_QUESTION_BANK` exports in the new data file. Keep content static for the MVP; avoid a database migration until content editing, analytics, or cross-device progress requires persistence. If progress is later persisted, store it keyed to the authenticated profile ID and enforce ownership with RLS.
+
+### Future scope: mock interviews
+- Timed topic-specific sessions with a configurable number of questions.
+- Randomized questions and difficulty mix.
+- Record answers as text/audio only with explicit consent.
+- Rubric-based feedback (structure, relevance, clarity, correctness), clearly labelled as practice feedback rather than a hiring decision.
+- Attempt history, weak-topic recommendations, and optional company/role-specific question sets.
+
+## 3. Admin functionality inspection and verification
+
+### Existing system inspected
+- Existing admin routes and UI are present: `/admin/*`, Admin Dashboard, Recruiters, Colleges, Job Approvals, Users, Assessments, Analytics.
+- `AdminShell` calls `supabase.auth.getUser()`, then reads the matching `profiles.role`; non-admin or signed-out users are redirected to `/login`.
+- The app context's admin queue loader additionally checks the authenticated user ID, profile role, and `account_status = 'Active'`.
+- Recruiter/company verification UI exists and calls `toggleCompanyVerified`, which checks the app session role and updates `companies.verified` in Supabase.
+- Job approval UI exists and calls `setJobApproval`; for an authenticated admin session it updates `jobs.approval_status`, `is_active`, and `rejection_reason` in Supabase.
+- Database inspection shows RLS enabled on the inspected public tables. Company update policy requires `is_admin()` or company ownership; job update policy requires `is_admin()` or company ownership. Profile insert policy explicitly limits self-registration to student, recruiter, or college roles, not admin.
+
+### Verification outcome
+This was a repository and database configuration review, not a live browser test using admin credentials. No production approval/verification actions were triggered.
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| Admin login | Partially verified | Login uses Supabase password auth and checks profile role against the selected role; no credentialed browser sign-in performed. |
+| Admin route access | Code-verified | AdminShell verifies Supabase user and profile role before rendering. |
+| Recruiter verification | Code + policy inspected | UI action updates `companies.verified`; live action not executed. |
+| Company approval | Partially verified | Existing company verification is the current approval control; there is no separately named company-approval workflow in the inspected admin screen. |
+| Job approval | Code + policy inspected | UI writes approval status and active state to Supabase; live action not executed. |
+| Unauthorized admin access | Partially verified | UI gate and RLS admin predicates exist. A real student-session negative test was not run. |
+| Admin action audit | Needs fix/verification | Job approval path updates the job row but does not insert a durable `platform_activities` audit event. Prior user testing also found no matching persisted admin activity entry. |
+
+### Admin issues found
+- **High — account suspension helper is local-only.** `setAccountStatus` updates React state and a local activity feed; it does not persist company/student/college account status to Supabase. The recruiter admin screen exposes Suspend/Activate through this helper. This can show a success toast while the database remains unchanged.
+- **High — admin job decisions lack durable audit records.** The Supabase branch of `setJobApproval` updates the job but does not insert a `platform_activities` row. This matches the earlier reported inability to trace who approved/rejected the test jobs.
+- **Medium — admin route gate does not check account status.** `AdminShell` checks role but not `account_status`; the context queue loader does check Active status. Ensure the route gate and backend policies consistently deny suspended admins. Database RLS remains the security boundary.
+- **Medium — company approval terminology is unclear.** The current action is recruiter/company verification (`companies.verified`), not a separate company approval state. Product labels and expected workflow should be agreed with the backend/product owners before adding another status.
+
+## 4. Quality assurance report
+
+### Scope and method
+Reviewed main-branch React routes, auth/context code, student/recruiter/admin navigation, selected admin action handlers, Supabase table definitions, RLS policies, and Supabase security/performance findings. This is static/code and database-configuration QA. Registration, sign-in, logout, profile editing, and dashboard navigation were not exercised in a real browser session; no test accounts or production data were modified.
+
+### Checks
+| Area | Status | Notes |
+|---|---|---|
+| Student registration | Code inspected; runtime not tested | Supabase signUp path; confirmation may be required. |
+| Recruiter registration | Code inspected; runtime not tested | Uses same Supabase signUp path; role metadata supplied by client, profile provisioning must be verified server-side. |
+| Login / logout | Code inspected; runtime not tested | Password sign-in, profile lookup by auth user ID, role mismatch signs out; logout calls Supabase signOut. |
+| Student dashboard | Not runtime tested | Student shell route exists. |
+| Recruiter dashboard | Not runtime tested | Recruiter shell route exists. |
+| Profile functionality | Not runtime tested | Student/recruiter profile paths exist; save handlers require end-to-end validation. |
+| Navigation | Code inspected | Student, recruiter, and admin shells define role-specific routes/nav. |
+| Role-based access | Partially verified | AdminShell checks profile role; DB RLS policies inspected. Test direct URL access with a student account. |
+| Supabase connections | Configuration inspected | Supabase client imported in app context; live network/auth workflow not exercised. |
+
+### Bugs / risks
+1. **High — Suspend/Activate is not persisted.** Steps: sign in as admin; open Admin → Recruiters; click Suspend for an active company. Expected: company account status updates in Supabase and access is revoked. Actual: `setAccountStatus` only changes in-memory state and local activity; no Supabase update is sent.
+2. **High — Job approval/rejection audit trail is not durable.** Steps: sign in as admin; approve or reject a pending job; inspect `platform_activities` for an event tied to the acting admin. Expected: immutable/persisted actor, action, target, timestamp. Actual: authenticated Supabase code updates the job row only; no activity insert is made in this handler.
+3. **Medium — Admin route guard omits account status.** Steps: suspend an admin profile, retain an authenticated session, and navigate directly to `/admin`. Expected: suspended admin is denied. Actual: AdminShell's route-level check only tests role; other context logic checks Active, so behavior is inconsistent and needs a runtime test.
+4. **Medium — Registration provisioning needs an end-to-end check.** Steps: register a new student and recruiter with email confirmation enabled; confirm email; sign in; inspect profile and role-specific row. Expected: one correctly linked profile and student/company record, with recruiter unverified by default. Actual: client registration calls Supabase Auth signUp; provisioning is not proven by the frontend call alone.
+5. **Medium — Admin recruiter list may rely on stale in-memory state after action.** Steps: change company verification, refresh the admin screen, and compare status with Supabase. Expected: database and UI remain consistent. Actual: handler writes Supabase and updates React state, but a fresh reload test was not performed.
+
+### Supabase advisor findings
+The project's warning-level checks include: multiple RLS policies on several tables, repeated per-row evaluation of auth helper calls in policies, and SECURITY DEFINER functions callable by authenticated users. These are advisory findings requiring review of each function's intended exposure; do not blindly revoke functions used by the application. The mutable search_path warning for `public.set_updated_at` should also be reviewed.
+
+## 5. Completed tasks
+- Inspected existing student assessment feature to avoid duplicating it.
+- Added a structured 15-question interview question bank in TypeScript.
+- Defined the Interview Prep MVP, navigation, filtering, answer reveal, navigation, progress, accessibility, and mock-interview roadmap.
+- Inspected existing admin routes, recruiter verification, job approval handlers, relevant RLS policies, and Supabase advisor findings.
+- Documented QA scope, untested flows, findings, severity, and next actions.
+
+## 6. Remaining work for Day 7
+1. Frontend: implement and integrate `/student/interview-prep` using the new question bank; add category, difficulty, search, answer reveal, navigation, and progress.
+2. Backend: make account suspension/activation persist through an admin-authorized Supabase update/RPC; confirm RLS and audit it.
+3. Backend: add durable audit logging for company verification and job approval/rejection, recording actor profile ID, action, target, and timestamp.
+4. Security: make AdminShell deny suspended admin accounts and confirm the same restriction in RLS/server-side checks.
+5. QA: run a browser test matrix with dedicated student, recruiter, and admin accounts, including direct URL access and negative permission tests.
+6. Registration: verify Auth confirmation, profile creation, and linked student/company row provisioning for both roles.
+7. Run `npm run lint` and `npm run build` in the project environment; those commands were not available through the GitHub connector in this review.
