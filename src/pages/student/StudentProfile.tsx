@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Edit3,
   Eye,
+  Download,
   FileText,
   Plus,
   Save,
@@ -41,6 +42,32 @@ export const StudentProfile: React.FC = () => {
   const [newTechSkill, setNewTechSkill] = useState('');
   const [newSoftSkill, setNewSoftSkill] = useState('');
   const [resumePreviewOpen, setResumePreviewOpen] = useState(false);
+  const [resumePreviewUrl, setResumePreviewUrl] = useState('');
+  const [resumeFilePath, setResumeFilePath] = useState(activeStudent.resumeFileName);
+  const [resumeUpdatedAt, setResumeUpdatedAt] = useState(activeStudent.resumeUpdatedAt);
+  const [resumeUploading, setResumeUploading] = useState(false);
+
+  // Supabase data arrives asynchronously after the route mounts. Keep the form
+  // synchronized until the user starts editing, instead of leaving stale blanks.
+  useEffect(() => {
+    if (editing) return;
+    setName(activeStudent.name);
+    setEmail(activeStudent.email);
+    setPhone(activeStudent.phone);
+    setCollegeName(activeStudent.collegeName);
+    setDepartment(activeStudent.department);
+    setGraduationYear(String(activeStudent.graduationYear || ''));
+    setCgpa(String(activeStudent.cgpa || ''));
+    setHeadline(activeStudent.headline);
+    setBio(activeStudent.bio);
+    setResumeFilePath(activeStudent.resumeFileName);
+    setResumeUpdatedAt(activeStudent.resumeUpdatedAt);
+  }, [
+    activeStudent.id, activeStudent.name, activeStudent.email, activeStudent.phone,
+    activeStudent.collegeName, activeStudent.department, activeStudent.graduationYear,
+    activeStudent.cgpa, activeStudent.headline, activeStudent.bio,
+    activeStudent.resumeFileName, activeStudent.resumeUpdatedAt, editing,
+  ]);
 
   // Add education entry state
   const [eduDegree, setEduDegree] = useState('');
@@ -106,13 +133,80 @@ export const StudentProfile: React.FC = () => {
     });
   };
 
-  const handleResumeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    updateStudentProfile(activeStudent.id, {
-      resumeFileName: file.name,
-      resumeUpdatedAt: 'Dec 01, 2026',
-    });
+    if (!session || session.role !== 'student') {
+      pushToast('Sign in with a student account before uploading a resume.', 'error');
+      return;
+    }
+    if (file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf')) {
+      pushToast('Please upload a PDF file. Word documents are not supported yet.', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      pushToast('Resume must be 5 MB or smaller.', 'error');
+      return;
+    }
+
+    setResumeUploading(true);
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `${session.userId}/${crypto.randomUUID()}-${safeName}`;
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from('student-resumes')
+        .upload(path, file, { contentType: 'application/pdf', upsert: false });
+      if (uploadError) throw uploadError;
+
+      const { data: savedStudent, error: saveError } = await supabase
+        .from('students')
+        .update({ resume_file_name: path, resume_updated_at: new Date().toISOString() })
+        .eq('profile_id', session.userId)
+        .select('id')
+        .maybeSingle();
+
+      if (saveError || !savedStudent) {
+        await supabase.storage.from('student-resumes').remove([path]);
+        throw saveError || new Error('Your student profile could not be found.');
+      }
+
+      const previousPath = resumeFilePath || activeStudent.resumeFileName;
+      if (previousPath.startsWith(`${session.userId}/`) && previousPath !== path) {
+        const { error: removeError } = await supabase.storage.from('student-resumes').remove([previousPath]);
+        if (removeError) pushToast('New resume saved, but the previous file could not be removed.', 'info');
+      }
+
+      setResumeFilePath(path);
+      setResumeUpdatedAt(new Date().toLocaleDateString());
+      setResumePreviewUrl('');
+      pushToast('Your PDF resume was uploaded and saved securely.');
+    } catch (error) {
+      pushToast(`Resume upload failed: ${error instanceof Error ? error.message : 'Please try again.'}`, 'error');
+    } finally {
+      setResumeUploading(false);
+    }
+  };
+
+  const handleResumePreview = async () => {
+    if (!session || session.role !== 'student') {
+      pushToast('Sign in with a student account to preview your resume.', 'error');
+      return;
+    }
+    const path = resumeFilePath || activeStudent.resumeFileName;
+    if (!path.startsWith(`${session.userId}/`)) {
+      pushToast('Upload a PDF resume to enable secure preview.', 'info');
+      return;
+    }
+    const { data, error } = await supabase.storage
+      .from('student-resumes')
+      .createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) {
+      pushToast(`Could not open your resume: ${error?.message || 'Preview link unavailable.'}`, 'error');
+      return;
+    }
+    setResumePreviewUrl(data.signedUrl);
+    setResumePreviewOpen(true);
   };
 
   const handleAddEducation = (e: React.FormEvent) => {
@@ -404,14 +498,14 @@ export const StudentProfile: React.FC = () => {
           <div>
             <h2 className="text-base font-bold">Resume Document</h2>
             <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Active file: <strong style={{ color: 'var(--text-primary)' }}>{activeStudent.resumeFileName}</strong> · Updated {activeStudent.resumeUpdatedAt}
+              Active file: <strong style={{ color: 'var(--text-primary)' }}>{(resumeFilePath || activeStudent.resumeFileName).split('/').pop() || 'No resume uploaded'}</strong>{resumeUpdatedAt ? ` · Updated ${resumeUpdatedAt}` : ''}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => setResumePreviewOpen(true)}
+            onClick={() => { void handleResumePreview(); }}
             className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold cursor-pointer"
             style={{
               backgroundColor: 'var(--bg-secondary)',
@@ -429,11 +523,12 @@ export const StudentProfile: React.FC = () => {
             }}
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>Upload New PDF</span>
+            <span>{resumeUploading ? 'Uploading…' : 'Upload New PDF'}</span>
             <input
               type="file"
-              accept=".pdf,.doc,.docx"
-              onChange={handleResumeUpload}
+              accept=".pdf,application/pdf"
+              onChange={(event) => { void handleResumeUpload(event); }}
+              disabled={resumeUploading}
               className="hidden"
             />
           </label>
@@ -681,42 +776,30 @@ export const StudentProfile: React.FC = () => {
               </button>
             </div>
 
-            <div
-              className="rounded-lg border p-5 space-y-4 text-xs leading-relaxed"
-              style={{
-                backgroundColor: 'var(--bg-secondary)',
-                borderColor: 'var(--border-color)',
-              }}
-            >
-              <div>
-                <h4 className="text-lg font-bold">{activeStudent.name}</h4>
-                <p style={{ color: 'var(--text-secondary)' }}>
-                  {activeStudent.email} · {activeStudent.phone} · {activeStudent.collegeName}
+            <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}>
+              {resumePreviewUrl ? (
+                <iframe
+                  title="Uploaded resume PDF preview"
+                  src={resumePreviewUrl}
+                  className="w-full h-[65vh]"
+                />
+              ) : (
+                <p className="p-8 text-sm text-center" style={{ color: 'var(--text-secondary)' }}>
+                  The secure preview link has expired. Close this window and open the preview again.
                 </p>
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">Summary</p>
-                <p>{activeStudent.bio}</p>
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">Education</p>
-                {activeStudent.education.map((e, i) => (
-                  <p key={i}>
-                    <strong>{e.degree}</strong> — {e.institution} ({e.yearRange}) · {e.gpa}
-                  </p>
-                ))}
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">
-                  Technical Stack
-                </p>
-                <p>{activeStudent.technicalSkills.join(' · ')}</p>
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">Soft Skills</p>
-                <p>{activeStudent.softSkills.join(' · ')}</p>
-              </div>
+              )}
             </div>
+            {resumePreviewUrl && (
+              <a
+                href={resumePreviewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold"
+                style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
+              >
+                <Download className="w-4 h-4" /> Open or download PDF
+              </a>
+            )}
           </div>
         </div>
       )}
