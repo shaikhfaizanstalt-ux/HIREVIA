@@ -90,7 +90,7 @@ interface AppContextValue extends StoredState {
   activeCompany: CompanyRecord;
   activeCollege: CollegeRecord;
   updateStudentProfile: (studentId: string, patch: Partial<StudentRecord>) => void;
-  updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => void;
+  updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;
   createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
   updateJob: (jobId: string, patch: Partial<JobListing>) => Promise<boolean>;
   deleteJob: (jobId: string) => Promise<boolean>;
@@ -878,40 +878,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast('Student profile saved successfully.');
   };
 
-  const updateCompanyProfile = (companyId: string, patch: Partial<CompanyRecord>) => {
+  const updateCompanyProfile = async (companyId: string, patch: Partial<CompanyRecord>): Promise<boolean> => {
     if (session?.role === 'recruiter') {
       if (!liveCompany || liveCompany.id !== companyId) {
         pushToast('Your recruiter organisation is still loading or is unavailable. No demo organisation was changed.', 'error');
-        return;
+        return false;
       }
       const dbPatch: Database['public']['Tables']['companies']['Update'] = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
+      if (patch.initials !== undefined) dbPatch.initials = patch.initials;
       if (patch.industry !== undefined) dbPatch.industry = patch.industry;
       if (patch.location !== undefined) dbPatch.location = patch.location;
       if (patch.website !== undefined) dbPatch.website = patch.website;
       if (patch.size !== undefined) dbPatch.size = patch.size;
       if (patch.description !== undefined) dbPatch.description = patch.description;
-      void supabase
+      const { data, error } = await supabase
         .from('companies')
         .update(dbPatch)
         .eq('profile_id', session.userId)
-        .then(({ error }) => {
-          if (error) {
-            pushToast(`Could not save company profile: ${error.message}`, 'error');
-            return;
-          }
-          setLiveCompany((current) => current ? { ...current, ...patch } : current);
-          pushToast('Company profile saved to your Hirevia account.');
-        });
-      return;
+        .select('id')
+        .maybeSingle();
+      if (error || !data) {
+        pushToast('Could not save company profile: ' + (error?.message || 'Permission denied or company not found.'), 'error');
+        return false;
+      }
+      setLiveCompany((current) => current ? { ...current, ...patch } : current);
+      pushToast('Company profile saved to your Hirevia account.');
+      return true;
     }
 
     setState((prev) => ({
       ...prev,
-      companies: prev.companies.map((c) => (c.id === companyId ? { ...c, ...patch } : c)),
+      companies: prev.companies.map((company) => company.id === companyId ? { ...company, ...patch } : company),
       activities: appendActivity(activeCompany.recruiterName, 'recruiter', `Updated ${activeCompany.name} company profile`, prev),
     }));
     pushToast('Company profile updated.');
+    return true;
   };
 
   const createJob = async (job: Omit<JobListing, 'id' | 'postedAt'>): Promise<boolean> => {
