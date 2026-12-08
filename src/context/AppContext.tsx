@@ -177,7 +177,7 @@ function mapStudentRow(row: ApplicationRowWithStudent['students'] & {}): Student
     name: row.name,
     email: row.email,
     phone: row.phone || '',
-    collegeId: row.college_id,
+    collegeId: row.college_id || '',
     collegeName: row.colleges?.name || '',
     department: row.department || '',
     graduationYear: row.graduation_year ?? 0,
