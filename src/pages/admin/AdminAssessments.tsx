@@ -321,7 +321,8 @@ export const AdminAssessments: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer"
+                  disabled={isSaving}
+                  className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                   style={{
                     backgroundColor: 'var(--accent-primary)',
                     color: 'var(--accent-contrast)',
