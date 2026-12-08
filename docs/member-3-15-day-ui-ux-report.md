@@ -101,7 +101,7 @@ These files were not rewritten in this pass.
 | Mobile / tablet / desktop visual QA | Not run | Requires live browser/device viewport testing. |
 | Screen-reader / keyboard-only test | Not run | Requires assistive technology and manual interaction. |
 | Color contrast audit | Not run | Token values were not independently measured against WCAG contrast ratios. |
-| Automated lint/build | Not run in this pass | GitHub source connector does not execute the repository's npm scripts. |
+| Automated lint/build | Passed on latest reviewed main head | GitHub Actions run #115 completed `npm ci`, `npm run lint` (TypeScript type-check), and `npm run build` successfully; workflow cleanup was still finishing when checked. |
 | Auth, routing, Supabase workflows | Preserved, not end-to-end retested | No auth, route, context, database, or migration files were changed in this pass. |
 | Before/after screenshots | Not available | No browser screenshot capture was performed; no screenshots are claimed. |
 
@@ -118,7 +118,7 @@ These files were not rewritten in this pass.
 
 ## Current completion boundary
 
-The repository-side work and documentation are substantially advanced, but the assignment is not fully verified. The current branch has a failing Vercel status check whose cause is not exposed by the available GitHub status metadata. The CI workflow is configured to run `npm ci`, `npm run lint`, and `npm run build`; no run was returned for the latest UI commits, so those checks must not be described as passing. A successful CI run was found for an earlier Member 1/2 commit, not for the current UI changes.
+The repository-side work and documentation are substantially advanced, but the assignment is not fully verified. GitHub Actions run #115 for the latest reviewed `main` head completed `npm ci`, `npm run lint` (TypeScript type-check), and `npm run build` successfully. The Vercel status check on that head still reports failure; its cause is not exposed by the available GitHub status metadata.
 
 ## Remaining items requiring a real browser
 
