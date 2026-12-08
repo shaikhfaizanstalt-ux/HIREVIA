@@ -177,8 +177,11 @@ export const StudentProfile: React.FC = () => {
         if (removeError) pushToast('New resume saved, but the previous file could not be removed.', 'info');
       }
 
+      const updatedAt = new Date().toISOString();
       setResumeFilePath(path);
       setResumeUpdatedAt(new Date().toLocaleDateString());
+      // Keep the shared student context in sync so dashboard completion updates immediately.
+      updateStudentProfile(activeStudent.id, { resumeFileName: path, resumeUpdatedAt: updatedAt });
       setResumePreviewUrl('');
       pushToast('Your PDF resume was uploaded and saved securely.');
     } catch (error) {
@@ -762,7 +765,7 @@ export const StudentProfile: React.FC = () => {
               <div>
                 <h3 className="text-base font-bold">Resume Preview</h3>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  {activeStudent.resumeFileName}
+                  {(resumeFilePath || activeStudent.resumeFileName).split('/').pop()}
                 </p>
               </div>
               <button
