@@ -85,13 +85,6 @@ interface AppContextValue extends StoredState {
   session: AuthSession | null;
   loginWithPassword: (email: string, password: string, expectedRole: UserRole) => Promise<void>;
   registerWithPassword: (payload: { role: 'student' | 'recruiter' | 'college'; name: string; email: string; password: string; organization: string; extra: string }) => Promise<{ needsEmailConfirmation: boolean }>;
-  registerAccount: (payload: {
-    role: 'student' | 'recruiter' | 'college';
-    name: string;
-    email: string;
-    organization: string;
-    extra: string;
-  }) => void;
   logout: () => Promise<void>;
   activeStudent: StudentRecord;
   activeCompany: CompanyRecord;
@@ -117,7 +110,6 @@ interface AppContextValue extends StoredState {
   resolveReport: (reportId: string, status: 'Resolved' | 'Dismissed') => Promise<boolean>;
   markNotificationRead: (notifId: string) => Promise<void>;
   markAllNotificationsRead: (role: UserRole) => Promise<void>;
-  resetDemoData: () => void;
   toasts: ToastMessage[];
   pushToast: (text: string, variant?: ToastMessage['variant']) => void;
   dismissToast: (id: string) => void;
@@ -834,125 +826,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (error) throw error;
     if (!data.user) throw new Error('Supabase did not return a user after registration.');
     return { needsEmailConfirmation: !data.session };
-  };
-
-  const registerAccount: AppContextValue['registerAccount'] = ({
-    role,
-    name,
-    email,
-    organization,
-    extra,
-  }) => {
-    if (role === 'student') {
-      const newStudent: StudentRecord = {
-        id: `stu-${Date.now()}`,
-        name,
-        email,
-        phone: '+1 (512) 555-0190',
-        collegeId: 'col-1',
-        collegeName: organization || 'Northbridge Institute of Technology',
-        department: extra || 'Computer Science',
-        graduationYear: 2026,
-        cgpa: 8.5,
-        headline: `${extra || 'Computer Science'} Undergraduate · Career Ready`,
-        bio: 'Newly registered student profile on Hirevia.',
-        education: [
-          {
-            degree: `B.Tech in ${extra || 'Computer Science'}`,
-            institution: organization || 'Northbridge Institute of Technology',
-            yearRange: '2022 - 2026',
-            gpa: '8.5 / 10.0',
-          },
-        ],
-        technicalSkills: ['TypeScript', 'React', 'Python'],
-        softSkills: ['Communication', 'Teamwork'],
-        resumeFileName: `${name.replace(/\s+/g, '_')}_Resume.pdf`,
-        resumeUpdatedAt: 'Dec 01, 2026',
-        placementStatus: 'Preparing',
-        eligibleForDrives: true,
-        accountStatus: 'Active',
-        skillProgress: [
-          { skill: 'Data Structures & Algorithms', score: 75 },
-          { skill: 'Frontend Architecture (React/TS)', score: 78 },
-          { skill: 'Backend & API Design', score: 72 },
-          { skill: 'Database Modeling (SQL)', score: 70 },
-          { skill: 'Aptitude & Quantitative Reasoning', score: 80 },
-        ],
-      };
-      setState((prev) => ({
-        ...prev,
-        students: [newStudent, ...prev.students],
-        activeStudentId: newStudent.id,
-        activities: appendActivity(name, 'student', 'Registered a new student career profile', prev),
-      }));
-      setSession({
-        role: 'student',
-        userId: newStudent.id,
-        name,
-        email,
-        subtitle: `${newStudent.department} · ${newStudent.collegeName}`,
-      });
-    } else if (role === 'recruiter') {
-      const initials = (organization || 'HR')
-        .split(' ')
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
-      const newCompany: CompanyRecord = {
-        id: `comp-${Date.now()}`,
-        name: organization || 'Apex Hiring Partner',
-        initials,
-        industry: extra || 'Software & Cloud Services',
-        location: 'Austin, TX',
-        website: 'https://company.example.com',
-        size: '100 - 500 employees',
-        description: 'Newly onboarded recruitment partner hiring graduates through Hirevia.',
-        recruiterName: name,
-        recruiterEmail: email,
-        verified: false,
-        accountStatus: 'Active',
-      };
-      setState((prev) => ({
-        ...prev,
-        companies: [newCompany, ...prev.companies],
-        activeCompanyId: newCompany.id,
-        activities: appendActivity(name, 'recruiter', `Onboarded recruiter workspace for ${newCompany.name}`, prev),
-      }));
-      setSession({
-        role: 'recruiter',
-        userId: newCompany.id,
-        name,
-        email,
-        subtitle: `${newCompany.name} · Talent Acquisition`,
-      });
-    } else {
-      const newCollege: CollegeRecord = {
-        id: `col-${Date.now()}`,
-        name: organization || 'Horizon Institute of Engineering',
-        shortName: (organization || 'Horizon').split(' ').slice(0, 2).join(' '),
-        location: extra || 'Chicago, IL',
-        coordinatorName: name,
-        coordinatorEmail: email,
-        establishedYear: 2005,
-        departments: ['Computer Science', 'Information Technology', 'Data Science'],
-        verified: false,
-        accountStatus: 'Active',
-      };
-      setState((prev) => ({
-        ...prev,
-        colleges: [newCollege, ...prev.colleges],
-        activeCollegeId: newCollege.id,
-        activities: appendActivity(name, 'college', `Registered placement portal for ${newCollege.name}`, prev),
-      }));
-      setSession({
-        role: 'college',
-        userId: newCollege.id,
-        name,
-        email,
-        subtitle: `${newCollege.name} · Placement Cell`,
-      });
-    }
   };
 
   const logout = async () => {
@@ -1916,11 +1789,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     pushToast('All notifications marked as read.', 'info');
   };
 
-  const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setState(DEFAULT_STATE);
-    pushToast('Demonstration data restored to default snapshot.', 'info');
-  };
+
 
   // Expose recruiter avatar reference cleanly for components
   void DEMO_AVATAR_RECRUITER;
@@ -1938,7 +1807,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         session,
         loginWithPassword,
         registerWithPassword,
-        registerAccount,
         logout,
         activeStudent,
         activeCompany,
@@ -1964,7 +1832,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resolveReport,
         markNotificationRead,
         markAllNotificationsRead,
-        resetDemoData,
         toasts,
         pushToast,
         dismissToast,
