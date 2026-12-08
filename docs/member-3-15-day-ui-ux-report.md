@@ -76,7 +76,8 @@ The existing `:root` theme defines warm off-white surfaces, deep green primary a
 
 1. `src/index.css` — global keyboard focus and responsive/accessibility defaults.
 2. `src/components/DashboardLayout.tsx` — keyboard dismissal for overlays, accessible expanded/control relationships, viewport-safe dropdown widths, clearer sign-out wording, and a skip-to-main-content link.
-3. `docs/member-3-15-day-ui-ux-report.md` — this audit and completion report.
+3. `src/pages/LandingPage.tsx` — Escape-to-close and explicit control relationships for the public mobile navigation.
+4. `docs/member-3-15-day-ui-ux-report.md` — this audit and completion report.
 
 Previously completed Member 3 interview-preparation work remains in:
 - `src/data/interviewQuestionBank.ts`
@@ -110,6 +111,7 @@ These files were not rewritten in this pass.
 - Notification and account panels use viewport-constrained widths to reduce narrow-screen clipping.
 - Workspace pages include a keyboard-accessible skip link to the main content.
 - The account action is labelled “Sign out” rather than “Return to Public Site”.
+- The public landing-page mobile menu now closes on Escape and exposes its controlled panel relationship.
 
 ## Remaining items requiring a real browser
 
