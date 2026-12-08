@@ -601,7 +601,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
       }
       if (isStudent || isAdmin) {
-        add('assessments', supabase.from('assessments').select('*, assessment_questions(*)').order('created_at', { ascending: false }));
+        add('assessments', supabase.from('assessments').select(isStudent ? '*' : '*, assessment_questions(*)').order('created_at', { ascending: false }));
       }
       if (isStudent && liveStudent?.id) {
         add('attempts', supabase.from('assessment_attempts').select('*, assessments(title, category)').eq('student_id', liveStudent.id).order('completed_at', { ascending: false }));
@@ -623,6 +623,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         loaded[key] = result.data || [];
       });
+
+      if (isStudent && loaded.assessments) {
+        const questionResults = await Promise.all(loaded.assessments.map((row: any) =>
+          (supabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
+        ));
+        if (cancelled) return;
+        loaded.assessments = loaded.assessments.map((row: any, index: number) => ({
+          ...row,
+          assessment_questions: (questionResults[index]?.data || []).map((question: any) => ({
+            ...question,
+            correct_index: -1,
+            explanation: '',
+          })),
+        }));
+        questionResults.forEach((result: any) => {
+          if (result.error) pushToast('Could not load assessment questions: ' + result.error.message, 'error');
+        });
+      }
 
       setState((prev) => {
         const next = { ...prev };
@@ -1420,23 +1438,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('This assessment is no longer available. Refresh the assessment centre.', 'error');
         return null;
       }
-      const { data, error } = await supabase.from('assessment_attempts').insert({
-        assessment_id: attempt.assessmentId,
-        student_id: liveStudent.id,
-        score: attempt.score,
-        total_questions: attempt.totalQuestions,
-        time_taken_seconds: attempt.timeTakenSeconds,
-        answers: attempt.answers,
-        topic_breakdown: attempt.topicBreakdown,
-      }).select('*').single();
+      const { data, error } = await (supabase as any).rpc('submit_assessment_attempt', {
+        p_assessment_id: attempt.assessmentId,
+        p_answers: attempt.answers,
+        p_time_taken_seconds: attempt.timeTakenSeconds,
+      });
       if (error || !data) {
         pushToast('Assessment could not be saved: ' + (error?.message || 'No attempt record returned.'), 'error');
         return null;
       }
+      const saved = data as Database['public']['Tables']['assessment_attempts']['Row'];
       const created: AssessmentAttempt = {
         ...attempt,
-        id: data.id,
-        completedAt: data.completed_at,
+        id: saved.id,
+        score: saved.score,
+        totalQuestions: saved.total_questions,
+        timeTakenSeconds: saved.time_taken_seconds,
+        answers: saved.answers as Record<string, number>,
+        topicBreakdown: saved.topic_breakdown as AssessmentAttempt['topicBreakdown'],
+        completedAt: saved.completed_at,
       };
       setState((prev) => ({ ...prev, attempts: [created, ...prev.attempts] }));
       const pct = Math.round((created.score / Math.max(1, created.totalQuestions)) * 100);
