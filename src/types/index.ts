@@ -8,6 +8,7 @@ export type ApplicationStatus =
   | 'Shortlisted'
   | 'Interview Scheduled'
   | 'Selected'
+  | 'Accepted'
   | 'Rejected';
 
 export type JobApprovalStatus = 'Approved' | 'Pending' | 'Rejected';
