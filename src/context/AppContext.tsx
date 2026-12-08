@@ -33,6 +33,8 @@ import {
   INITIAL_STUDENTS,
 } from '../data/mockData';
 import { supabase } from '../lib/supabase';
+import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
+import { updateOwnStudentProfile } from '../services/studentService';
 import type { Database } from '../types/database';
 
 interface StoredState {
@@ -52,7 +54,6 @@ interface StoredState {
   activeCollegeId: string;
 }
 
-const STORAGE_KEY = 'hireready_prototype_state_v1';
 const THEME_KEY = 'hireready_theme';
 
 const DEFAULT_STATE: StoredState = {
@@ -192,19 +193,6 @@ function mapStudentRow(row: ApplicationRowWithStudent['students'] & {}): Student
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-function loadInitialState(): StoredState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<StoredState>;
-    return {
-      ...DEFAULT_STATE,
-      ...parsed,
-    };
-  } catch {
-    return DEFAULT_STATE;
-  }
-}
 
 function loadInitialTheme(): ThemeMode {
   try {
@@ -218,7 +206,7 @@ function loadInitialTheme(): ThemeMode {
 
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<StoredState>(loadInitialState);
+  const [state, setState] = useState<StoredState>(() => DEFAULT_STATE);
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -303,15 +291,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void loadGovernanceRecords();
     return () => { cancelled = true; };
   }, [session?.role, session?.userId]);
-
-  // Persist demo store
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore
-    }
-  }, [state]);
 
   // Supabase owns session persistence. Restore the authenticated profile on startup
   // and keep the app session synchronized with sign-in/sign-out events.
@@ -825,69 +804,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ];
 
   const loginWithPassword: AppContextValue['loginWithPassword'] = async (email, password, expectedRole) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) throw error;
-    if (!data.user) throw new Error('Sign-in did not return a user. Please try again.');
+    const user = await signInWithPassword(email, password);
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('id, role, full_name, email')
-      .eq('id', data.user.id)
+      .select('id, role, full_name, email, account_status')
+      .eq('id', user.id)
       .maybeSingle();
     if (profileError) throw new Error(profileError.message);
     if (!profile) {
-      await supabase.auth.signOut();
+      await signOut();
       throw new Error('Your account exists, but its Hirevia profile is missing. Please contact support.');
     }
+    if (profile.account_status !== 'Active') {
+      await signOut();
+      throw new Error('This account is suspended or inactive. Contact a platform administrator.');
+    }
     if (profile.role !== expectedRole) {
-      await supabase.auth.signOut();
+      await signOut();
       throw new Error(`This account is registered as ${profile.role}, not ${expectedRole}. Choose the correct role and try again.`);
     }
     setSession({
       role: profile.role as UserRole,
       userId: profile.id,
-      name: profile.full_name || data.user.email || 'Hirevia user',
-      email: profile.email || data.user.email || '',
+      name: profile.full_name || user.email || 'Hirevia user',
+      email: profile.email || user.email || '',
       subtitle: expectedRole === 'student' ? 'Student workspace' : expectedRole === 'recruiter' ? 'Recruiter workspace' : expectedRole === 'college' ? 'College workspace' : 'Administrator workspace',
     });
   };
 
-  const registerWithPassword: AppContextValue['registerWithPassword'] = async ({ role, name, email, password, organization, extra }) => {
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        // Return the confirmation link to the same app environment that initiated signup.
-        // This URL must also be present in Supabase Auth > URL Configuration > Redirect URLs.
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: {
-          role,
-          full_name: name.trim(),
-          organization: organization.trim(),
-          additional_info: extra.trim(),
-        },
-      },
-    });
-    if (error) throw error;
-    if (!data.user) throw new Error('Supabase did not return a user after registration.');
-    return { needsEmailConfirmation: !data.session };
-  };
+  const registerWithPassword: AppContextValue['registerWithPassword'] = async (payload) =>
+    registerAuthUser(payload);
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    await signOut();
     setSession(null);
   };
 
   const updateStudentProfile = (studentId: string, patch: Partial<StudentRecord>) => {
     if (session?.role === 'student') {
       if (!liveStudent || liveStudent.id !== studentId) {
-        pushToast('Your student record is still loading or is unavailable. No demo profile was changed.', 'error');
+        pushToast('Your student record is still loading or is unavailable. No profile was changed.', 'error');
         return;
       }
-      const dbPatch: any = {};
+      const dbPatch: Database['public']['Tables']['students']['Update'] = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.phone !== undefined) dbPatch.phone = patch.phone;
       if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl || null;
+      if (patch.collegeId !== undefined) dbPatch.college_id = patch.collegeId || null;
       if (patch.department !== undefined) dbPatch.department = patch.department;
       if (patch.graduationYear !== undefined) dbPatch.graduation_year = patch.graduationYear || null;
       if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa || null;
@@ -898,24 +861,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (patch.softSkills !== undefined) dbPatch.soft_skills = patch.softSkills;
       if (patch.resumeFileName !== undefined) dbPatch.resume_file_name = patch.resumeFileName;
 
-      void supabase
-        .from('students')
-        .update(dbPatch)
-        .eq('profile_id', session.userId)
-        .then(({ error }) => {
-          if (error) {
-            pushToast(`Could not save student profile: ${error.message}`, 'error');
-            return;
+      void updateOwnStudentProfile(session.userId, dbPatch).then(async () => {
+        if (patch.name !== undefined) {
+          const { error: profileError } = await supabase.from('profiles')
+            .update({ full_name: patch.name, updated_at: new Date().toISOString() })
+            .eq('id', session.userId);
+          if (profileError) {
+            pushToast('Student profile saved, but the account display name could not be synchronized: ' + profileError.message, 'error');
           }
-          setLiveStudent((current) => current ? { ...current, ...patch } : current);
-          pushToast('Student profile saved to your Hirevia account.');
-        });
+        }
+        setLiveStudent((current) => current ? { ...current, ...patch } : current);
+        if (patch.name !== undefined) {
+          setSession((current) => current ? { ...current, name: patch.name! } : current);
+        }
+        pushToast('Student profile saved to your Hirevia account.');
+      }).catch((error: unknown) => {
+        pushToast('Could not save student profile: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+      });
       return;
     }
 
     setState((prev) => ({
       ...prev,
-      students: prev.students.map((s) => (s.id === studentId ? { ...s, ...patch } : s)),
+      students: prev.students.map((student) => student.id === studentId ? { ...student, ...patch } : student),
       activities: appendActivity(activeStudent.name, 'student', 'Updated student profile & career readiness details', prev),
     }));
     pushToast('Student profile saved successfully.');
