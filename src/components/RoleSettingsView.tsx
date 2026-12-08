@@ -1,33 +1,53 @@
 import React, { useState } from 'react';
-import { RotateCcw, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
+import { supabase } from '../lib/supabase';
 
 interface RoleSettingsViewProps {
   role: UserRole;
 }
 
 export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
-  const { theme, setTheme, resetDemoData, pushToast, session } = useApp();
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [digestAlerts, setDigestAlerts] = useState(true);
+  const { theme, setTheme, pushToast, session } = useApp();
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
-  const handleSavePrefs = (e: React.FormEvent) => {
+  const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    pushToast('Workspace preferences saved.');
-  };
-
-  const handlePasswordUpdate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 6) {
-      pushToast('New password must be at least 6 characters.', 'error');
+    if (!session?.email || !session.userId) {
+      pushToast('Your signed-in account could not be confirmed.', 'error');
       return;
     }
-    setCurrentPassword('');
-    setNewPassword('');
-    pushToast('Demo security credentials updated.');
+    if (!currentPassword) {
+      pushToast('Enter your current password to continue.', 'error');
+      return;
+    }
+    if (newPassword.length < 8) {
+      pushToast('Choose a new password with at least 8 characters.', 'error');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const { data: authData, error: reauthError } = await supabase.auth.signInWithPassword({
+        email: session.email,
+        password: currentPassword,
+      });
+      if (reauthError || !authData.user || authData.user.id !== session.userId) {
+        throw new Error('The current password could not be verified.');
+      }
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      setCurrentPassword('');
+      setNewPassword('');
+      pushToast('Your account password was updated successfully.');
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : 'Password update failed. Please try again.', 'error');
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   };
 
   return (
@@ -35,7 +55,7 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Workspace Settings</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Manage theme appearance, notification routing, and prototype demonstration state for your {role} account.
+          Manage appearance and account security for your {role} workspace.
         </p>
       </div>
 
@@ -87,72 +107,17 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
         </div>
       </section>
 
-      {/* Notification Preferences */}
-      <form
-        onSubmit={handleSavePrefs}
-        className="rounded-xl border p-6 space-y-4"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          borderColor: 'var(--border-color)',
-          boxShadow: 'var(--shadow-card)',
-        }}
+      <section
+        className="rounded-xl border p-6 space-y-2"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
       >
-        <div>
-          <h2 className="text-base font-semibold">Notification Preferences</h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Signed in as {session?.email || `${role}@hirevia.demo`}
-          </p>
-        </div>
+        <h2 className="text-base font-semibold">Notifications</h2>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          In-app notifications are available from the bell icon in your workspace header. Read and unread status is saved to your account.
+        </p>
+      </section>
 
-        <label className="flex items-center justify-between gap-4 py-2 cursor-pointer">
-          <div>
-            <span className="block text-sm font-medium">Real-time status alerts</span>
-            <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Receive in-app updates when applications, approvals, or drives change.
-            </span>
-          </div>
-          <input
-            type="checkbox"
-            checked={emailAlerts}
-            onChange={(e) => setEmailAlerts(e.target.checked)}
-            className="w-4 h-4 accent-[var(--accent-primary)]"
-          />
-        </label>
-
-        <label
-          className="flex items-center justify-between gap-4 py-2 border-t cursor-pointer"
-          style={{ borderColor: 'var(--border-color)' }}
-        >
-          <div>
-            <span className="block text-sm font-medium">Weekly placement digest</span>
-            <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Summary of upcoming deadlines, assessments, and cohort benchmarks.
-            </span>
-          </div>
-          <input
-            type="checkbox"
-            checked={digestAlerts}
-            onChange={(e) => setDigestAlerts(e.target.checked)}
-            className="w-4 h-4 accent-[var(--accent-primary)]"
-          />
-        </label>
-
-        <div className="pt-2">
-          <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer transition-opacity hover:opacity-90"
-            style={{
-              backgroundColor: 'var(--accent-primary)',
-              color: 'var(--accent-contrast)',
-            }}
-          >
-            <Save className="w-4 h-4" />
-            <span>Save Preferences</span>
-          </button>
-        </div>
-      </form>
-
-      {/* Password Simulation */}
+      {/* Account Password */}
       <form
         onSubmit={handlePasswordUpdate}
         className="rounded-xl border p-6 space-y-4"
@@ -162,7 +127,7 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
           boxShadow: 'var(--shadow-card)',
         }}
       >
-        <h2 className="text-base font-semibold">Account Security (Demo)</h2>
+        <h2 className="text-base font-semibold">Account Security</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
@@ -201,46 +166,18 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
         </div>
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium cursor-pointer"
+          disabled={isUpdatingPassword}
+          className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium cursor-pointer disabled:opacity-50"
           style={{
             backgroundColor: 'var(--bg-secondary)',
             borderColor: 'var(--border-color)',
             color: 'var(--text-primary)',
           }}
         >
-          Update Password
+          {isUpdatingPassword ? 'Updating…' : 'Update Password'}
         </button>
       </form>
 
-      {/* Reset Demo Data */}
-      <section
-        className="rounded-xl border p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          borderColor: 'var(--border-color)',
-          boxShadow: 'var(--shadow-card)',
-        }}
-      >
-        <div>
-          <h2 className="text-base font-semibold">Reset Demonstration Data</h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Restore all sample students, jobs, applications, assessments, and drives to initial state.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={resetDemoData}
-          className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer"
-          style={{
-            backgroundColor: 'var(--bg-secondary)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <RotateCcw className="w-4 h-4" />
-          <span>Reset Demo State</span>
-        </button>
-      </section>
     </div>
   );
 };
