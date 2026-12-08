@@ -83,6 +83,7 @@ interface AppContextValue extends StoredState {
   toggleTheme: () => void;
   setTheme: (mode: ThemeMode) => void;
   session: AuthSession | null;
+  authReady: boolean;
   loginWithPassword: (email: string, password: string, expectedRole: UserRole) => Promise<void>;
   registerWithPassword: (payload: { role: 'student' | 'recruiter' | 'college'; name: string; email: string; password: string; organization: string; extra: string }) => Promise<{ needsEmailConfirmation: boolean }>;
   logout: () => Promise<void>;
@@ -220,6 +221,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [state, setState] = useState<StoredState>(loadInitialState);
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [liveStudent, setLiveStudent] = useState<StudentRecord | null>(null);
   const [liveCompany, setLiveCompany] = useState<CompanyRecord | null>(null);
   const [liveCollege, setLiveCollege] = useState<CollegeRecord | null>(null);
@@ -316,9 +318,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let active = true;
     const applyUserSession = async (user: { id: string; email?: string } | null) => {
+      setAuthReady(false);
       if (!user) {
         if (active) {
           setSession(null);
+          setAuthReady(true);
           setLiveStudent(null);
           setLiveCompany(null);
           setLiveCollege(null);
@@ -336,11 +340,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!active) return;
       if (error || !data) {
         setSession(null);
+        setAuthReady(true);
         pushToast('Your account is signed in, but its Hirevia profile could not be loaded. Contact support.', 'error');
         return;
       }
       if (data.account_status !== 'Active') {
         setSession(null);
+        setAuthReady(true);
         pushToast('This account is suspended or inactive. Contact a platform administrator.', 'error');
         return;
       }
@@ -450,11 +456,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         email: data.email || user.email || '',
         subtitle: role === 'student' ? 'Student workspace' : role === 'recruiter' ? 'Recruiter workspace' : role === 'college' ? 'College workspace' : 'Administrator workspace',
       });
+      setAuthReady(true);
     };
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
       if (event === 'SIGNED_OUT' || !authSession) {
-        if (event === 'SIGNED_OUT') setSession(null);
+        if (event === 'SIGNED_OUT') { setSession(null); setAuthReady(true); }
         return;
       }
       // Defer Supabase data access until after the auth callback completes.
@@ -463,10 +470,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void supabase.auth.getSession().then(({ data, error }) => {
       if (error) {
         pushToast('Could not restore your sign-in session. Please sign in again.', 'error');
+        if (active) setAuthReady(true);
         return;
       }
       if (data.session) void applyUserSession(data.session.user);
-      else if (active) setSession(null);
+      else if (active) { setSession(null); setAuthReady(true); }
     });
 
     return () => {
@@ -1844,6 +1852,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleTheme,
         setTheme,
         session,
+        authReady,
         loginWithPassword,
         registerWithPassword,
         logout,
