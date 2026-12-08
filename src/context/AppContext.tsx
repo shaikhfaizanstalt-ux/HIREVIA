@@ -1179,7 +1179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : application
       ),
       students:
-        status === 'Selected' && student
+        (status === 'Selected' || status === 'Accepted') && student
           ? prev.students.map((item) =>
               item.id === student.id ? { ...item, placementStatus: 'Placed' } : item
             )
