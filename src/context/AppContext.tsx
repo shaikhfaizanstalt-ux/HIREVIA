@@ -108,8 +108,8 @@ interface AppContextValue extends StoredState {
   toggleAssessmentActive: (assessmentId: string) => Promise<boolean>;
   addAssessment: (assessment: Omit<AssessmentItem, 'id'>) => Promise<boolean>;
   createPlacementDrive: (drive: Omit<PlacementDrive, 'id' | 'registeredStudentIds' | 'shortlistedCount' | 'selectedCount'>) => Promise<boolean>;
-  toggleStudentEligibility: (studentId: string) => void;
-  updateStudentPlacementStatus: (studentId: string, status: StudentRecord['placementStatus']) => void;
+  toggleStudentEligibility: (studentId: string) => Promise<boolean>;
+  updateStudentPlacementStatus: (studentId: string, status: StudentRecord['placementStatus']) => Promise<boolean>;
   setAccountStatus: (entity: 'student' | 'company' | 'college', id: string, status: AccountStatus) => void;
   toggleCompanyVerified: (companyId: string) => void;
   toggleCollegeVerified: (collegeId: string) => void;
@@ -952,6 +952,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const dbPatch: any = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.phone !== undefined) dbPatch.phone = patch.phone;
+      if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl || null;
       if (patch.department !== undefined) dbPatch.department = patch.department;
       if (patch.graduationYear !== undefined) dbPatch.graduation_year = patch.graduationYear || null;
       if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa || null;
@@ -1604,25 +1605,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const toggleStudentEligibility = (studentId: string) => {
+  const toggleStudentEligibility = async (studentId: string): Promise<boolean> => {
+    const student = state.students.find((item) => item.id === studentId);
+    if (!student) {
+      pushToast('Student record not found. Refresh the workspace and try again.', 'error');
+      return false;
+    }
+    const nextEligible = !student.eligibleForDrives;
+    if (session) {
+      if (session.role !== 'college' && session.role !== 'admin') {
+        pushToast('Only the college workspace or an administrator can change drive eligibility.', 'error');
+        return false;
+      }
+      const { data, error } = await supabase.from('students')
+        .update({ eligible_for_drives: nextEligible, updated_at: new Date().toISOString() })
+        .eq('id', studentId).select('id').maybeSingle();
+      if (error || !data) {
+        pushToast('Student eligibility was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
+        return false;
+      }
+    }
     setState((prev) => ({
       ...prev,
-      students: prev.students.map((s) =>
-        s.id === studentId ? { ...s, eligibleForDrives: !s.eligibleForDrives } : s
-      ),
+      students: prev.students.map((item) => item.id === studentId ? { ...item, eligibleForDrives: nextEligible } : item),
     }));
     pushToast('Student drive eligibility updated.');
+    return true;
   };
 
-  const updateStudentPlacementStatus = (
+  const updateStudentPlacementStatus = async (
     studentId: string,
     placementStatus: StudentRecord['placementStatus']
-  ) => {
+  ): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'college' && session.role !== 'admin') {
+        pushToast('Only the college workspace or an administrator can update placement status.', 'error');
+        return false;
+      }
+      const { data, error } = await supabase.from('students')
+        .update({ placement_status: placementStatus, updated_at: new Date().toISOString() })
+        .eq('id', studentId).select('id').maybeSingle();
+      if (error || !data) {
+        pushToast('Placement status was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
+        return false;
+      }
+    }
     setState((prev) => ({
       ...prev,
-      students: prev.students.map((s) => (s.id === studentId ? { ...s, placementStatus } : s)),
+      students: prev.students.map((item) => item.id === studentId ? { ...item, placementStatus } : item),
     }));
     pushToast(`Student status set to ${placementStatus}.`);
+    return true;
   };
 
   const setAccountStatus = async (
