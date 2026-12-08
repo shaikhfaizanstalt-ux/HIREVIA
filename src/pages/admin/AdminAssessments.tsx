@@ -20,14 +20,16 @@ export const AdminAssessments: React.FC = () => {
   const [optD, setOptD] = useState('');
   const [correctIndex, setCorrectIndex] = useState(0);
   const [explanation, setExplanation] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !qText.trim() || !optA.trim() || !optB.trim()) {
       pushToast('Provide an assessment title, question prompt, and answer options.', 'error');
       return;
     }
-    addAssessment({
+    setIsSaving(true);
+    const saved = await addAssessment({
       title: title.trim(),
       category,
       difficulty,
@@ -50,6 +52,8 @@ export const AdminAssessments: React.FC = () => {
         },
       ],
     });
+    setIsSaving(false);
+    if (!saved) return;
     setModalOpen(false);
     setTitle('');
     setQText('');
@@ -323,7 +327,7 @@ export const AdminAssessments: React.FC = () => {
                     color: 'var(--accent-contrast)',
                   }}
                 >
-                  Publish Assessment
+                  {isSaving ? 'Publishing…' : 'Publish Assessment'}
                 </button>
               </div>
             </form>
