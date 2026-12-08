@@ -862,7 +862,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa || null;
       if (patch.headline !== undefined) dbPatch.headline = patch.headline;
       if (patch.bio !== undefined) dbPatch.bio = patch.bio;
-      if (patch.education !== undefined) dbPatch.education = patch.education;
+      if (patch.education !== undefined) dbPatch.education = patch.education as unknown as Database['public']['Tables']['students']['Update']['education'];
       if (patch.technicalSkills !== undefined) dbPatch.technical_skills = patch.technicalSkills;
       if (patch.softSkills !== undefined) dbPatch.soft_skills = patch.softSkills;
       if (patch.resumeFileName !== undefined) dbPatch.resume_file_name = patch.resumeFileName;
