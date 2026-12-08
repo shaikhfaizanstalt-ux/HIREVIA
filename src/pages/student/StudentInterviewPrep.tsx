@@ -1,49 +1,82 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { INTERVIEW_QUESTION_BANK, InterviewCategory, InterviewDifficulty } from '../../data/interviewQuestionBank';
+import {
+  BookOpen, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft,
+  ChevronRight, Search,
+} from 'lucide-react';
+import {
+  INTERVIEW_QUESTION_BANK,
+  InterviewCategory,
+  InterviewDifficulty,
+} from '../../data/interviewQuestionBank';
 
-const CATEGORIES: Array<'All' | InterviewCategory> = ['All', 'Technical', 'HR', 'Aptitude & Reasoning'];
-const DIFFICULTIES: Array<'All' | InterviewDifficulty> = ['All', 'Beginner', 'Intermediate', 'Advanced'];
-const STORAGE_KEY = 'hirevia_interview_prep_reviewed_v1';
+const CATEGORIES: Array<'All' | InterviewCategory> = [
+  'All', 'Technical', 'HR', 'Aptitude & Reasoning',
+];
+const DIFFICULTIES: Array<'All' | InterviewDifficulty> = [
+  'All', 'Beginner', 'Intermediate', 'Advanced',
+];
+const REVIEWED_KEY = 'hirevia_interview_prep_reviewed_v1';
+const BOOKMARKED_KEY = 'hirevia_interview_prep_bookmarked_v1';
 
-function loadReviewed(storageKey: string): string[] {
+function loadIds(key: string): string[] {
   try {
-    const value = localStorage.getItem(storageKey);
+    const value = localStorage.getItem(key);
     const parsed: unknown = value ? JSON.parse(value) : [];
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
   } catch {
     return [];
   }
 }
 
+function saveIds(key: string, ids: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // Browser storage may be disabled or full; the current session still works.
+  }
+}
+
 export const StudentInterviewPrep: React.FC = () => {
   const { session } = useApp();
-  const storageKey = session?.userId ? `${STORAGE_KEY}_${session.userId}` : `${STORAGE_KEY}_anonymous`;
+  const userKey = session?.userId || 'anonymous';
+  const reviewedStorageKey = `${REVIEWED_KEY}_${userKey}`;
+  const bookmarkedStorageKey = `${BOOKMARKED_KEY}_${userKey}`;
+
   const [category, setCategory] = useState<'All' | InterviewCategory>('All');
   const [difficulty, setDifficulty] = useState<'All' | InterviewDifficulty>('All');
   const [search, setSearch] = useState('');
+  const [showBookmarkedOnly, setShowBookmarkedOnly] = useState(false);
   const [currentId, setCurrentId] = useState(INTERVIEW_QUESTION_BANK[0]?.id || '');
   const [answerVisible, setAnswerVisible] = useState(false);
-  const [reviewedIds, setReviewedIds] = useState<string[]>(() => loadReviewed(storageKey));
+  const [reviewedIds, setReviewedIds] = useState<string[]>(() => loadIds(reviewedStorageKey));
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadIds(bookmarkedStorageKey));
 
   useEffect(() => {
-    setReviewedIds(loadReviewed(storageKey));
-  }, [storageKey]);
+    setReviewedIds(loadIds(reviewedStorageKey));
+    setBookmarkedIds(loadIds(bookmarkedStorageKey));
+  }, [reviewedStorageKey, bookmarkedStorageKey]);
 
   const filteredQuestions = useMemo(() => {
     const term = search.trim().toLowerCase();
     return INTERVIEW_QUESTION_BANK.filter((item) =>
       (category === 'All' || item.category === category) &&
       (difficulty === 'All' || item.difficulty === difficulty) &&
-      (!term || [item.title, item.question, item.answer].some((value) => value.toLowerCase().includes(term)))
+      (!showBookmarkedOnly || bookmarkedIds.includes(item.id)) &&
+      (!term || [item.title, item.question, item.answer]
+        .some((value) => value.toLowerCase().includes(term)))
     );
-  }, [category, difficulty, search]);
+  }, [category, difficulty, search, showBookmarkedOnly, bookmarkedIds]);
 
   const matchedIndex = filteredQuestions.findIndex((item) => item.id === currentId);
   const currentIndex = matchedIndex >= 0 ? matchedIndex : 0;
   const currentQuestion = filteredQuestions[currentIndex];
   const reviewedCount = INTERVIEW_QUESTION_BANK.filter((item) => reviewedIds.includes(item.id)).length;
+  const progress = INTERVIEW_QUESTION_BANK.length
+    ? Math.round((reviewedCount / INTERVIEW_QUESTION_BANK.length) * 100)
+    : 0;
 
   useEffect(() => {
     if (filteredQuestions.length > 0 && matchedIndex < 0) {
@@ -57,18 +90,22 @@ export const StudentInterviewPrep: React.FC = () => {
     setAnswerVisible(false);
   };
 
-  const changeFilter = (update: () => void) => {
-    update();
-    setAnswerVisible(false);
-  };
-
   const toggleReviewed = () => {
     if (!currentQuestion) return;
     const next = reviewedIds.includes(currentQuestion.id)
       ? reviewedIds.filter((id) => id !== currentQuestion.id)
       : [...reviewedIds, currentQuestion.id];
     setReviewedIds(next);
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* browser storage may be disabled */ }
+    saveIds(reviewedStorageKey, next);
+  };
+
+  const toggleBookmark = () => {
+    if (!currentQuestion) return;
+    const next = bookmarkedIds.includes(currentQuestion.id)
+      ? bookmarkedIds.filter((id) => id !== currentQuestion.id)
+      : [...bookmarkedIds, currentQuestion.id];
+    setBookmarkedIds(next);
+    saveIds(bookmarkedStorageKey, next);
   };
 
   return (
@@ -80,7 +117,8 @@ export const StudentInterviewPrep: React.FC = () => {
         </div>
         <h1 className="text-2xl font-bold tracking-tight">Interview Preparation</h1>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Practise technical, HR, and aptitude questions. Reveal answers when you are ready, then mark questions as reviewed to track your progress.
+          Practise technical, HR, and aptitude questions. Reveal answers, save useful questions,
+          and track what you have reviewed.
         </p>
       </header>
 
@@ -88,21 +126,33 @@ export const StudentInterviewPrep: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">Your preparation progress</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{reviewedCount} of {INTERVIEW_QUESTION_BANK.length} questions reviewed</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+              {reviewedCount} of {INTERVIEW_QUESTION_BANK.length} questions reviewed
+            </p>
           </div>
-          <p className="text-2xl font-bold tabular-nums">{Math.round((reviewedCount / INTERVIEW_QUESTION_BANK.length) * 100)}%</p>
+          <p className="text-2xl font-bold tabular-nums">{progress}%</p>
         </div>
         <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-secondary)' }}>
-          <div className="h-full rounded-full" style={{ width: `${(reviewedCount / INTERVIEW_QUESTION_BANK.length) * 100}%`, backgroundColor: 'var(--accent-primary)' }} />
+          <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: 'var(--accent-primary)' }} />
         </div>
         <div className="grid grid-cols-3 gap-3">
           {(['Technical', 'HR', 'Aptitude & Reasoning'] as InterviewCategory[]).map((name) => {
             const total = INTERVIEW_QUESTION_BANK.filter((item) => item.category === name).length;
-            const done = INTERVIEW_QUESTION_BANK.filter((item) => item.category === name && reviewedIds.includes(item.id)).length;
-            return <div key={name} className="rounded-lg p-3" style={{ backgroundColor: 'var(--bg-secondary)' }}>
-              <p className="text-xs font-semibold">{name}</p><p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{done}/{total} reviewed</p>
-            </div>;
+            const done = INTERVIEW_QUESTION_BANK.filter((item) =>
+              item.category === name && reviewedIds.includes(item.id)
+            ).length;
+            return (
+              <div key={name} className="rounded-lg p-3" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                <p className="text-xs font-semibold">{name}</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{done}/{total} reviewed</p>
+              </div>
+            );
           })}
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+          <span>{bookmarkedIds.length} bookmarked</span>
+          <span aria-hidden="true">·</span>
+          <span>{INTERVIEW_QUESTION_BANK.length - reviewedCount} remaining</span>
         </div>
       </section>
 
@@ -110,28 +160,56 @@ export const StudentInterviewPrep: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <label className="md:col-span-1 relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-secondary)' }} />
-            <input value={search} onChange={(event) => changeFilter(() => setSearch(event.target.value))} placeholder="Search questions..." className="w-full rounded-lg border pl-9 pr-3 py-2.5 text-sm outline-none" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} />
+            <input
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setAnswerVisible(false); }}
+              placeholder="Search questions..."
+              aria-label="Search interview questions"
+              className="w-full rounded-lg border pl-9 pr-3 py-2.5 text-sm outline-none"
+              style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+            />
           </label>
           <label className="text-xs font-semibold">
             Category
-            <select value={category} onChange={(event) => changeFilter(() => setCategory(event.target.value as 'All' | InterviewCategory))} className="mt-1 w-full rounded-lg border px-3 py-2.5 text-sm" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+            <select value={category} onChange={(event) => { setCategory(event.target.value as 'All' | InterviewCategory); setAnswerVisible(false); }} className="mt-1 w-full rounded-lg border px-3 py-2.5 text-sm" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
               {CATEGORIES.map((value) => <option key={value} value={value}>{value === 'All' ? 'All categories' : value}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold">
             Difficulty
-            <select value={difficulty} onChange={(event) => changeFilter(() => setDifficulty(event.target.value as 'All' | InterviewDifficulty))} className="mt-1 w-full rounded-lg border px-3 py-2.5 text-sm" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+            <select value={difficulty} onChange={(event) => { setDifficulty(event.target.value as 'All' | InterviewDifficulty); setAnswerVisible(false); }} className="mt-1 w-full rounded-lg border px-3 py-2.5 text-sm" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
               {DIFFICULTIES.map((value) => <option key={value} value={value}>{value === 'All' ? 'All levels' : value}</option>)}
             </select>
           </label>
         </div>
 
+        <button
+          type="button"
+          onClick={() => { setShowBookmarkedOnly((value) => !value); setAnswerVisible(false); }}
+          aria-pressed={showBookmarkedOnly}
+          className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold"
+          style={{ borderColor: showBookmarkedOnly ? 'var(--accent-primary)' : 'var(--border-color)', color: showBookmarkedOnly ? 'var(--accent-primary)' : 'var(--text-primary)', backgroundColor: 'var(--bg-secondary)' }}
+        >
+          <Bookmark className="w-4 h-4" />
+          {showBookmarkedOnly ? 'Showing saved questions' : 'Show bookmarked questions'}
+          <span>({bookmarkedIds.length})</span>
+        </button>
+
         <div className="flex flex-wrap gap-2">
           {filteredQuestions.map((item, index) => (
-            <button key={item.id} type="button" onClick={() => selectQuestion(item.id)} aria-current={currentQuestion?.id === item.id ? 'true' : undefined}
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => selectQuestion(item.id)}
+              aria-current={currentQuestion?.id === item.id ? 'true' : undefined}
               className="rounded-lg border px-3 py-2 text-xs font-semibold"
-              style={{ backgroundColor: currentQuestion?.id === item.id ? 'var(--accent-primary)' : 'var(--bg-secondary)', color: currentQuestion?.id === item.id ? 'var(--accent-contrast)' : 'var(--text-primary)', borderColor: currentQuestion?.id === item.id ? 'var(--accent-primary)' : 'var(--border-color)' }}>
-              {index + 1}. {item.title}{reviewedIds.includes(item.id) ? ' ✓' : ''}
+              style={{
+                backgroundColor: currentQuestion?.id === item.id ? 'var(--accent-primary)' : 'var(--bg-secondary)',
+                color: currentQuestion?.id === item.id ? 'var(--accent-contrast)' : 'var(--text-primary)',
+                borderColor: currentQuestion?.id === item.id ? 'var(--accent-primary)' : 'var(--border-color)',
+              }}
+            >
+              {index + 1}. {item.title}{reviewedIds.includes(item.id) ? ' ✓' : ''}{bookmarkedIds.includes(item.id) ? ' ★' : ''}
             </button>
           ))}
         </div>
@@ -139,7 +217,9 @@ export const StudentInterviewPrep: React.FC = () => {
         {!currentQuestion ? (
           <div className="rounded-lg p-8 text-center" style={{ backgroundColor: 'var(--bg-secondary)' }}>
             <p className="font-semibold">No matching questions</p>
-            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Try another search term or change the filters.</p>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+              Try another search or filter, or bookmark a question first.
+            </p>
           </div>
         ) : (
           <article className="rounded-xl border p-5 space-y-4" style={{ borderColor: 'var(--border-color)' }}>
@@ -164,9 +244,16 @@ export const StudentInterviewPrep: React.FC = () => {
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
-              <button type="button" onClick={toggleReviewed} className="inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold" style={{ borderColor: 'var(--border-color)', color: reviewedIds.includes(currentQuestion.id) ? 'var(--status-success)' : 'var(--text-primary)' }}>
-                <CheckCircle2 className="w-4 h-4" />{reviewedIds.includes(currentQuestion.id) ? 'Reviewed — undo' : 'Mark as reviewed'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={toggleReviewed} className="inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold" style={{ borderColor: 'var(--border-color)', color: reviewedIds.includes(currentQuestion.id) ? 'var(--status-success)' : 'var(--text-primary)' }}>
+                  <CheckCircle2 className="w-4 h-4" />
+                  {reviewedIds.includes(currentQuestion.id) ? 'Reviewed — undo' : 'Mark as reviewed'}
+                </button>
+                <button type="button" onClick={toggleBookmark} aria-pressed={bookmarkedIds.includes(currentQuestion.id)} className="inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold" style={{ borderColor: bookmarkedIds.includes(currentQuestion.id) ? 'var(--accent-primary)' : 'var(--border-color)', color: bookmarkedIds.includes(currentQuestion.id) ? 'var(--accent-primary)' : 'var(--text-primary)' }}>
+                  {bookmarkedIds.includes(currentQuestion.id) ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                  {bookmarkedIds.includes(currentQuestion.id) ? 'Saved' : 'Bookmark'}
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <button type="button" disabled={currentIndex === 0} onClick={() => selectQuestion(filteredQuestions[currentIndex - 1].id)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm disabled:opacity-40" style={{ borderColor: 'var(--border-color)' }}><ChevronLeft className="w-4 h-4" />Previous</button>
                 <button type="button" disabled={currentIndex >= filteredQuestions.length - 1} onClick={() => selectQuestion(filteredQuestions[currentIndex + 1].id)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm disabled:opacity-40" style={{ borderColor: 'var(--border-color)' }}>Next<ChevronRight className="w-4 h-4" /></button>
@@ -175,7 +262,10 @@ export const StudentInterviewPrep: React.FC = () => {
           </article>
         )}
       </section>
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Your reviewed-question progress is saved in this browser on this device. It is not yet synchronized across devices or stored in your Hirevia account.</p>
+      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+        Review progress and bookmarks are saved separately for each signed-in student in this browser.
+        They are not yet synchronized to the student's account or across devices.
+      </p>
     </div>
   );
 };
