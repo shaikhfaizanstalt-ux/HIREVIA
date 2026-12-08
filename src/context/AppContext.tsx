@@ -1546,8 +1546,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     try {
-      const { target, action, auditError } = await updateGovernedAccountStatus(
-        entity, id, accountStatus, { id: authData.user.id, name: session.name }
+      const { target, action } = await updateGovernedAccountStatus(
+        entity, id, accountStatus
       );
       setState((prev) => ({
         ...prev,
@@ -1556,8 +1556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         colleges: entity === 'college' ? prev.colleges.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.colleges,
         activities: appendActivity(session.name, 'admin', action, prev),
       }));
-      if (auditError) pushToast('Account status saved, but audit logging failed: ' + auditError.message, 'error');
-      else pushToast(`Account ${accountStatus.toLowerCase()} and linked sign-in access updated for ${target.name}.`);
+      pushToast(`Account ${accountStatus.toLowerCase()} and linked sign-in access updated for ${target.name}.`);
     } catch (error) {
       pushToast('Account status was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
     }
