@@ -35,6 +35,10 @@ import {
 import { supabase } from '../lib/supabase';
 import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
 import { updateOwnStudentProfile } from '../services/studentService';
+import { createRecruiterJob, updateRecruiterJob, closeRecruiterJob } from '../services/jobService';
+import { createStudentApplication, updateApplicationRecord, withdrawStudentApplication } from '../services/applicationService';
+import { submitStudentAssessment, setAssessmentVisibility, publishAssessment } from '../services/assessmentService';
+import { updateGovernedAccountStatus, setOrganizationVerification, updateModerationReport } from '../services/governanceService';
 import type { Database } from '../types/database';
 
 interface StoredState {
@@ -934,9 +938,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
-      const { data, error } = await supabase
-        .from('jobs')
-        .insert({
+      let data;
+      try {
+        data = await createRecruiterJob({
           company_id: liveCompany.id,
           title: job.title,
           type: job.type,
@@ -949,16 +953,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           deadline: job.deadline,
           description: job.description,
           responsibilities: job.responsibilities,
-          // Recruiter submissions always enter the admin review queue.
-          // The database trigger enforces the same rule for non-admin users.
           is_active: false,
           approval_status: 'Pending',
-        })
-        .select('*, companies(name, initials)')
-        .single();
-
-      if (error || !data) {
-        pushToast('Could not create job posting: ' + (error?.message || 'No record returned.'), 'error');
+        });
+      } catch (error) {
+        pushToast('Could not create job posting: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
 
@@ -1003,16 +1002,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (patch.approvalStatus !== undefined) dbPatch.approval_status = patch.approvalStatus;
       if (patch.rejectionReason !== undefined) dbPatch.rejection_reason = patch.rejectionReason ?? null;
 
-      const { data, error } = await supabase
-        .from('jobs')
-        .update(dbPatch)
-        .eq('id', jobId)
-        .eq('company_id', liveCompany.id)
-        .select('*, companies(name, initials)')
-        .maybeSingle();
-
-      if (error || !data) {
-        pushToast('Could not update job posting: ' + (error?.message || 'The job was not found or you do not have permission.'), 'error');
+      let data;
+      try {
+        data = await updateRecruiterJob(jobId, liveCompany.id, dbPatch);
+      } catch (error) {
+        pushToast('Could not update job posting: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
 
@@ -1041,16 +1035,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // Close rather than physically delete: applications and their history must be retained.
-      const { data, error } = await supabase
-        .from('jobs')
-        .update({ is_active: false, updated_at: new Date().toISOString() })
-        .eq('id', jobId)
-        .eq('company_id', liveCompany.id)
-        .select('id')
-        .maybeSingle();
-
-      if (error || !data) {
-        pushToast('Could not close job posting: ' + (error?.message || 'The job was not found or you do not have permission.'), 'error');
+      try {
+        await closeRecruiterJob(jobId, liveCompany.id);
+      } catch (error) {
+        pushToast('Could not close job posting: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
 
@@ -1099,20 +1087,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, message };
       }
 
-      const { data, error } = await supabase
-        .from('applications')
-        .insert({
-          job_id: jobId,
-          student_id: liveStudent.id,
-          cover_note: coverNote.trim() || 'Excited to contribute my engineering skills to your team.',
-        })
-        .select('*')
-        .single();
-
-      if (error || !data) {
-        const message = error?.code === '23505'
+      let data;
+      try {
+        data = await createStudentApplication(liveStudent.id, jobId, coverNote);
+      } catch (error) {
+        const message = (error as { code?: string })?.code === '23505'
           ? 'You have already applied to this opportunity.'
-          : 'Could not submit your application: ' + (error?.message || 'No record returned.');
+          : 'Could not submit your application: ' + (error instanceof Error ? error.message : 'Unknown error');
         pushToast(message, 'error');
         return { ok: false, message };
       }
@@ -1196,15 +1177,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const dbPatch: Database['public']['Tables']['applications']['Update'] = { status };
       if (interviewDate !== undefined) dbPatch.interview_date = interviewDate;
 
-      const { data, error } = await supabase
-        .from('applications')
-        .update(dbPatch)
-        .eq('id', appId)
-        .select('*')
-        .maybeSingle();
-
-      if (error || !data) {
-        pushToast('Could not update application status: ' + (error?.message || 'The application was not found or permission was denied.'), 'error');
+      let data;
+      try {
+        data = await updateApplicationRecord(appId, dbPatch);
+      } catch (error) {
+        pushToast('Could not update application status: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
 
@@ -1283,16 +1260,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
-      const { data, error } = await supabase
-        .from('applications')
-        .delete()
-        .eq('id', appId)
-        .eq('student_id', liveStudent.id)
-        .select('id')
-        .maybeSingle();
-
-      if (error || !data) {
-        pushToast('Could not withdraw application: ' + (error?.message || 'The application was not found or permission was denied.'), 'error');
+      try {
+        await withdrawStudentApplication(appId, liveStudent.id);
+      } catch (error) {
+        pushToast('Could not withdraw application: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
 
@@ -1325,16 +1296,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('This assessment is no longer available. Refresh the assessment centre.', 'error');
         return null;
       }
-      const { data, error } = await (supabase as any).rpc('submit_assessment_attempt', {
-        p_assessment_id: attempt.assessmentId,
-        p_answers: attempt.answers,
-        p_time_taken_seconds: attempt.timeTakenSeconds,
-      });
-      if (error || !data) {
-        pushToast('Assessment could not be saved: ' + (error?.message || 'No attempt record returned.'), 'error');
+      let saved: Database['public']['Tables']['assessment_attempts']['Row'];
+      try {
+        saved = await submitStudentAssessment(attempt.assessmentId, attempt.answers, attempt.timeTakenSeconds);
+      } catch (error) {
+        pushToast('Assessment could not be saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return null;
       }
-      const saved = data as Database['public']['Tables']['assessment_attempts']['Row'];
       const created: AssessmentAttempt = {
         ...attempt,
         id: saved.id,
@@ -1370,11 +1338,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only a platform administrator can change assessment visibility.', 'error');
         return false;
       }
-      const { error } = await supabase.from('assessments')
-        .update({ is_active: nextActive, updated_at: new Date().toISOString() })
-        .eq('id', assessmentId);
-      if (error) {
-        pushToast('Assessment visibility was not saved: ' + error.message, 'error');
+      try {
+        await setAssessmentVisibility(assessmentId, nextActive);
+      } catch (error) {
+        pushToast('Assessment visibility was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
     }
