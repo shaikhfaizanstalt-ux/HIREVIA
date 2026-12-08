@@ -23,6 +23,7 @@ export const StudentJobs: React.FC = () => {
 
   const [selectedJob, setSelectedJob] = useState<JobListing | null>(null);
   const [coverNote, setCoverNote] = useState('');
+  const [isApplying, setIsApplying] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
   const approvedJobs = jobs.filter(
@@ -74,9 +75,12 @@ export const StudentJobs: React.FC = () => {
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJob) return;
-    const res = await applyToJob(selectedJob.id, coverNote);
-    if (res.ok) {
-      setCoverNote('');
+    setIsApplying(true);
+    try {
+      const res = await applyToJob(selectedJob.id, coverNote);
+      if (res.ok) setCoverNote('');
+    } finally {
+      setIsApplying(false);
     }
   };
 
@@ -464,13 +468,14 @@ export const StudentJobs: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer"
+                    disabled={isApplying}
+                    className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                     style={{
                       backgroundColor: 'var(--accent-primary)',
                       color: 'var(--accent-contrast)',
                     }}
                   >
-                    Submit Application
+                    {isApplying ? 'Submitting…' : 'Submit Application'}
                   </button>
                 </div>
               </form>
