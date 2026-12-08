@@ -220,6 +220,7 @@ export interface Database {
           }
         ];
       };
+      students: {
         Row: {
           id: string;
           profile_id: string | null;
