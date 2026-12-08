@@ -75,7 +75,7 @@ The repository CI workflow is configured to run:
 - `npm run lint` (TypeScript `tsc --noEmit`)
 - `npm run build`
 
-A successful CI run was found for an earlier commit. No workflow run was returned for the latest UI commits, so the latest UI code must not be reported as build-verified. The latest Vercel status check returned `failure`; its cause is unknown from the status response. Inspect the Vercel deployment logs and rerun CI before release.
+For the latest reviewed `main` head (`de2ebfadfa6733cbe44ea1b4d08b29839afe1236`), GitHub Actions run **#115** completed dependency installation, TypeScript type-checking, and the production build successfully. At the time this report was updated, GitHub Actions was still completing its final cleanup steps; all three verification steps had passed. The latest Vercel status check returned `failure`; its cause is unknown from the status response. Inspect the Vercel deployment logs and rerun/confirm deployment before release.
 
 ## 7. Preservation / scope
 
