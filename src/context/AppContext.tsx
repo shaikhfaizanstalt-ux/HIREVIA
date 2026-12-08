@@ -314,6 +314,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setLiveStudent(null);
           setLiveCompany(null);
           setLiveCollege(null);
+          setState(DEFAULT_STATE);
         }
         return;
       }
@@ -329,12 +330,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (error || !data) {
         setSession(null);
         setAuthReady(true);
+        setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+        setState(DEFAULT_STATE);
         pushToast('Your account is signed in, but its Hirevia profile could not be loaded. Contact support.', 'error');
         return;
       }
       if (data.account_status !== 'Active') {
         setSession(null);
         setAuthReady(true);
+        setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+        setState(DEFAULT_STATE);
         pushToast('This account is suspended or inactive. Contact a platform administrator.', 'error');
         return;
       }
@@ -449,7 +454,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
       if (event === 'SIGNED_OUT' || !authSession) {
-        if (event === 'SIGNED_OUT') { setSession(null); setAuthReady(true); }
+        if (event === 'SIGNED_OUT') {
+          setSession(null); setAuthReady(true);
+          setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+          setState(DEFAULT_STATE);
+        }
         return;
       }
       // Defer Supabase data access until after the auth callback completes.
@@ -848,6 +857,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     await signOut();
     setSession(null);
+    setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+    setState(DEFAULT_STATE);
   };
 
   const updateStudentProfile = (studentId: string, patch: Partial<StudentRecord>) => {
