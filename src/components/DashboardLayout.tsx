@@ -453,7 +453,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               )}
             </div>
 
-            {/* Profile & Demo Role Switcher Menu */}
+            {/* Profile Menu */}
             <div className="relative">
               <button
                 type="button"
