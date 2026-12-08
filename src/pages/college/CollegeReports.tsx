@@ -43,7 +43,7 @@ export const CollegeReports: React.FC = () => {
       shortlisted: cApps.filter(
         (a) => a.status === 'Shortlisted' || a.status === 'Interview Scheduled'
       ).length,
-      hired: cApps.filter((a) => a.status === 'Selected').length,
+      hired: cApps.filter((a) => (a.status === 'Selected' || a.status === 'Accepted')).length,
     };
   });
 
