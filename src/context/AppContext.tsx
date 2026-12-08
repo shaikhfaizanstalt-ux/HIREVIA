@@ -165,6 +165,7 @@ function mapApplicationRow(row: Database['public']['Tables']['applications']['Ro
 function mapStudentRow(row: ApplicationRowWithStudent['students'] & {}): StudentRecord {
   return {
     id: row.id,
+    profileId: row.profile_id || undefined,
     name: row.name,
     email: row.email,
     phone: row.phone || '',
