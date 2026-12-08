@@ -18,20 +18,6 @@ import {
   UserRole,
   AppNotification,
 } from '../types';
-import {
-  DEMO_AVATAR_RECRUITER,
-  INITIAL_ACTIVITY,
-  INITIAL_APPLICATIONS,
-  INITIAL_ASSESSMENTS,
-  INITIAL_ATTEMPTS,
-  INITIAL_COLLEGES,
-  INITIAL_COMPANIES,
-  INITIAL_DRIVES,
-  INITIAL_JOBS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_REPORTS,
-  INITIAL_STUDENTS,
-} from '../data/mockData';
 import { supabase } from '../lib/supabase';
 import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
 import { updateOwnStudentProfile } from '../services/studentService';
@@ -63,21 +49,39 @@ interface StoredState {
 const THEME_KEY = 'hireready_theme';
 
 const DEFAULT_STATE: StoredState = {
-  students: INITIAL_STUDENTS,
-  companies: INITIAL_COMPANIES,
-  colleges: INITIAL_COLLEGES,
-  jobs: INITIAL_JOBS,
-  applications: INITIAL_APPLICATIONS,
-  assessments: INITIAL_ASSESSMENTS,
-  attempts: INITIAL_ATTEMPTS,
-  drives: INITIAL_DRIVES,
-  notifications: INITIAL_NOTIFICATIONS,
-  reports: INITIAL_REPORTS,
-  activities: INITIAL_ACTIVITY,
-  activeStudentId: 'stu-1',
-  activeCompanyId: 'comp-1',
-  activeCollegeId: 'col-1',
+  students: [],
+  companies: [],
+  colleges: [],
+  jobs: [],
+  applications: [],
+  assessments: [],
+  attempts: [],
+  drives: [],
+  notifications: [],
+  reports: [],
+  activities: [],
+  activeStudentId: '',
+  activeCompanyId: '',
+  activeCollegeId: '',
 };
+const EMPTY_STUDENT: StudentRecord = {
+  id: '', name: '', email: '', phone: '', collegeId: '', collegeName: '',
+  department: '', graduationYear: 0, cgpa: 0, headline: '', bio: '',
+  education: [], technicalSkills: [], softSkills: [], resumeFileName: '',
+  resumeUpdatedAt: '', placementStatus: 'Preparing', eligibleForDrives: false,
+  accountStatus: 'Active', skillProgress: [],
+};
+const EMPTY_COMPANY: CompanyRecord = {
+  id: '', name: '', initials: '', industry: '', location: '', website: '',
+  size: '', description: '', recruiterName: '', recruiterEmail: '',
+  verified: false, accountStatus: 'Active',
+};
+const EMPTY_COLLEGE: CollegeRecord = {
+  id: '', name: '', shortName: '', location: '', coordinatorName: '',
+  coordinatorEmail: '', establishedYear: 0, departments: [],
+  verified: false, accountStatus: 'Active',
+};
+
 
 interface ToastMessage {
   id: string;
@@ -747,7 +751,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const storedActiveStudent =
-    state.students.find((s) => s.id === state.activeStudentId) || state.students[0];
+    state.students.find((student) => student.id === state.activeStudentId) || state.students[0] || EMPTY_STUDENT;
 
   // Real Supabase accounts must never inherit the prototype's first demo student.
   // Until the student completes onboarding and a students row exists, show a clean
@@ -788,7 +792,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           website: '', size: '', description: '', recruiterName: session.name,
           recruiterEmail: session.email, verified: false, accountStatus: 'Active',
         }
-      : state.companies.find((c) => c.id === state.activeCompanyId) || state.companies[0];
+      : state.companies.find((company) => company.id === state.activeCompanyId) || state.companies[0] || EMPTY_COMPANY;
   const activeCollege: CollegeRecord =
     session?.role === 'college'
       ? liveCollege || {
@@ -796,7 +800,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           coordinatorName: session.name, coordinatorEmail: session.email,
           establishedYear: 0, departments: [], verified: false, accountStatus: 'Active',
         }
-      : state.colleges.find((c) => c.id === state.activeCollegeId) || state.colleges[0];
+      : state.colleges.find((college) => college.id === state.activeCollegeId) || state.colleges[0] || EMPTY_COLLEGE;
 
   const appendActivity = (actor: string, role: UserRole, action: string, prev: StoredState): PlatformActivity[] => [
     {
@@ -1749,9 +1753,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
 
-
-  // Expose recruiter avatar reference cleanly for components
-  void DEMO_AVATAR_RECRUITER;
 
   return (
     <AppContext.Provider
