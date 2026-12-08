@@ -607,13 +607,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             skillProgress: [],
           }
         : storedActiveStudent;
-  const activeCompany =
-    session?.role === 'recruiter' && liveCompany
-      ? liveCompany
+  // Never fall back to prototype organisations for authenticated users.
+  // A missing Supabase row should look like an incomplete account, not another person's data.
+  const activeCompany: CompanyRecord =
+    session?.role === 'recruiter'
+      ? liveCompany || {
+          id: session.userId, name: '', initials: '', industry: '', location: '',
+          website: '', size: '', description: '', recruiterName: session.name,
+          recruiterEmail: session.email, verified: false, accountStatus: 'Active',
+        }
       : state.companies.find((c) => c.id === state.activeCompanyId) || state.companies[0];
-  const activeCollege =
-    session?.role === 'college' && liveCollege
-      ? liveCollege
+  const activeCollege: CollegeRecord =
+    session?.role === 'college'
+      ? liveCollege || {
+          id: session.userId, name: '', shortName: '', location: '',
+          coordinatorName: session.name, coordinatorEmail: session.email,
+          establishedYear: 0, departments: [], verified: false, accountStatus: 'Active',
+        }
       : state.colleges.find((c) => c.id === state.activeCollegeId) || state.colleges[0];
 
   const appendActivity = (actor: string, role: UserRole, action: string, prev: StoredState): PlatformActivity[] => [
@@ -801,7 +811,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateStudentProfile = (studentId: string, patch: Partial<StudentRecord>) => {
-    if (session?.role === 'student' && liveStudent?.id === studentId) {
+    if (session?.role === 'student') {
+      if (!liveStudent || liveStudent.id !== studentId) {
+        pushToast('Your student record is still loading or is unavailable. No demo profile was changed.', 'error');
+        return;
+      }
       const dbPatch: any = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.phone !== undefined) dbPatch.phone = patch.phone;
@@ -839,7 +853,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCompanyProfile = (companyId: string, patch: Partial<CompanyRecord>) => {
-    if (session?.role === 'recruiter' && liveCompany?.id === companyId) {
+    if (session?.role === 'recruiter') {
+      if (!liveCompany || liveCompany.id !== companyId) {
+        pushToast('Your recruiter organisation is still loading or is unavailable. No demo organisation was changed.', 'error');
+        return;
+      }
       const dbPatch: Database['public']['Tables']['companies']['Update'] = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.industry !== undefined) dbPatch.industry = patch.industry;
