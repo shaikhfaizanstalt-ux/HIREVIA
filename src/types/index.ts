@@ -32,6 +32,7 @@ export interface EducationEntry {
 
 export interface StudentRecord {
   id: string;
+  profileId?: string;
   name: string;
   email: string;
   phone: string;
