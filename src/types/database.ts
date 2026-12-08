@@ -220,239 +220,17 @@ export interface Database {
           }
         ];
       };
-ype Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
-
-export type DbUserRole = 'student' | 'recruiter' | 'college' | 'admin';
-export type DbAccountStatus = 'Active' | 'Suspended';
-export type DbPlacementStatus = 'Preparing' | 'Interviewing' | 'Placed';
-export type DbJobType = 'Full-Time' | 'Internship';
-export type DbWorkMode = 'Remote' | 'Hybrid' | 'On-site';
-export type DbJobApprovalStatus = 'Approved' | 'Pending' | 'Rejected';
-export type DbApplicationStatus =
-  | 'Applied'
-  | 'Under Review'
-  | 'Shortlisted'
-  | 'Interview Scheduled'
-  | 'Selected'
-  | 'Accepted'
-  | 'Rejected';
-export type DbAssessmentCategory = 'Aptitude' | 'Technical MCQ' | 'Programming';
-export type DbDifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
-export type DbDriveStatus = 'Upcoming' | 'Active' | 'Completed';
-export type DbNotificationCategory = 'application' | 'assessment' | 'drive' | 'admin';
-export type DbReportTargetType = 'Job Posting' | 'Recruiter Profile' | 'Student Profile';
-export type DbReportStatus = 'Open' | 'Resolved' | 'Dismissed';
-
-export interface Database {
-  public: {
-    Tables: {
-      profiles: {
-        Row: {
-          id: string;
-          role: DbUserRole;
-          full_name: string;
-          email: string;
-          avatar_url: string | null;
-          account_status: DbAccountStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id: string;
-          role?: DbUserRole;
-          full_name: string;
-          email: string;
-          avatar_url?: string | null;
-          account_status?: DbAccountStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          role?: DbUserRole;
-          full_name?: string;
-          email?: string;
-          avatar_url?: string | null;
-          account_status?: DbAccountStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      colleges: {
-        Row: {
-          id: string;
-          profile_id: string | null;
-          name: string;
-          short_name: string;
-          location: string;
-          coordinator_name: string;
-          coordinator_email: string;
-          established_year: number;
-          departments: string[];
-          verified: boolean;
-          account_status: DbAccountStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          profile_id?: string | null;
-          name: string;
-          short_name: string;
-          location: string;
-          coordinator_name: string;
-          coordinator_email: string;
-          established_year: number;
-          departments?: string[];
-          verified?: boolean;
-          account_status?: DbAccountStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          profile_id?: string | null;
-          name?: string;
-          short_name?: string;
-          location?: string;
-          coordinator_name?: string;
-          coordinator_email?: string;
-          established_year?: number;
-          departments?: string[];
-          verified?: boolean;
-          account_status?: DbAccountStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'colleges_profile_id_fkey';
-            columns: ['profile_id'];
-            isOneToOne: true;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          }
-        ];
-      };
-      companies: {
-        Row: {
-          id: string;
-          profile_id: string | null;
-          name: string;
-          initials: string;
-          industry: string;
-          location: string;
-          website: string;
-          size: string;
-          description: string;
-          recruiter_name: string;
-          recruiter_email: string;
-          verified: boolean;
-          account_status: DbAccountStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          profile_id?: string | null;
-          name: string;
-          initials: string;
-          industry: string;
-          location: string;
-          website: string;
-          size: string;
-          description?: string;
-          recruiter_name: string;
-          recruiter_email: string;
-          verified?: boolean;
-          account_status?: DbAccountStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          profile_id?: string | null;
-          name?: string;
-          initials?: string;
-          industry?: string;
-          location?: string;
-          website?: string;
-          size?: string;
-          description?: string;
-          recruiter_name?: string;
-          recruiter_email?: string;
-          verified?: boolean;
-          account_status?: DbAccountStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'companies_profile_id_fkey';
-            columns: ['profile_id'];
-            isOneToOne: true;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          }
-        ];
-      };
-      company_memberships: {
-        Row: {
-          id: string;
-          company_id: string;
-          profile_id: string;
-          membership_role: 'owner' | 'recruiter';
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          company_id: string;
-          profile_id: string;
-          membership_role?: 'owner' | 'recruiter';
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          company_id?: string;
-          profile_id?: string;
-          membership_role?: 'owner' | 'recruiter';
-          created_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'company_memberships_company_id_fkey';
-            columns: ['company_id'];
-            isOneToOne: false;
-            referencedRelation: 'companies';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'company_memberships_profile_id_fkey';
-            columns: ['profile_id'];
-            isOneToOne: true;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          }
-        ];
-      };
       students: {
         Row: {
           id: string;
           profile_id: string | null;
-          college_id: string | null;
+          college_id: string;
           name: string;
           email: string;
           phone: string;
           department: string;
-          graduation_year: number | null;
-          cgpa: number | null;
+          graduation_year: number;
+          cgpa: number;
           avatar_url: string | null;
           headline: string;
           bio: string;
@@ -471,13 +249,13 @@ export interface Database {
         Insert: {
           id?: string;
           profile_id?: string | null;
-          college_id: string | null;
+          college_id: string;
           name: string;
           email: string;
           phone?: string;
           department: string;
-          graduation_year?: number | null;
-          cgpa?: number | null;
+          graduation_year: number;
+          cgpa: number;
           avatar_url?: string | null;
           headline?: string;
           bio?: string;
@@ -496,13 +274,13 @@ export interface Database {
         Update: {
           id?: string;
           profile_id?: string | null;
-          college_id?: string | null;
+          college_id?: string;
           name?: string;
           email?: string;
           phone?: string;
           department?: string;
-          graduation_year?: number | null;
-          cgpa?: number | null;
+          graduation_year?: number;
+          cgpa?: number;
           avatar_url?: string | null;
           headline?: string;
           bio?: string;
