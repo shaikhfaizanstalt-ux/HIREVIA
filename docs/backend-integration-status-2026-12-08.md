@@ -35,7 +35,7 @@
 
 ## Remaining external / live-validation items
 
-1. **Vercel deployment:** GitHub's Vercel status currently reports `Deployment was blocked` for recent commits. This is not a TypeScript/build failure; the Vercel project/deployment restriction must be inspected in the Vercel dashboard. The Vercel build logs were not accessible through the connected tools.
+1. **Vercel deployment:** GitHub's Vercel status reports: `Git author sumIT-cmd91 must have access to the project on Vercel to create deployments.` This is not a TypeScript/build failure. The Vercel team owner must invite GitHub user `sumIT-cmd91` to the `AIUSER6` Vercel team/project, or deployment commits must be authored by an identity already authorized on that Vercel project. The connected tools cannot change Vercel team membership.
 2. **Email delivery:** Supabase Auth previously returned `429 over_email_send_rate_limit`. A custom SMTP provider is not configured. SMTP provider credentials and verified sender-domain settings must be entered securely in Supabase; no secrets should be committed to the repository or pasted into chat.
 3. **End-to-end browser tests:** Real sign-in, signup confirmation, and role-specific user journeys still need to be exercised with approved test accounts. CI proves type-check/build, not authenticated browser behavior.
 4. **Leaked-password protection:** Enable it after upgrading to a Supabase plan that supports the setting.
