@@ -1370,35 +1370,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('An active administrator account is required to publish assessments.', 'error');
         return false;
       }
-      const { data: createdRow, error: assessmentError } = await supabase.from('assessments').insert({
-        title: assessment.title,
-        category: assessment.category,
-        difficulty: assessment.difficulty,
-        duration_minutes: assessment.durationMinutes,
-        description: assessment.description,
-        is_active: assessment.isActive,
-      }).select('*').single();
-      if (assessmentError || !createdRow) {
-        pushToast('Assessment could not be published: ' + (assessmentError?.message || 'No record returned.'), 'error');
+      let published: Awaited<ReturnType<typeof publishAssessment>>;
+      try {
+        published = await publishAssessment({
+          title: assessment.title,
+          category: assessment.category,
+          difficulty: assessment.difficulty,
+          duration_minutes: assessment.durationMinutes,
+          description: assessment.description,
+          is_active: assessment.isActive,
+          questions: assessment.questions.map((question, index) => ({
+            question: question.question,
+            code_snippet: question.codeSnippet || null,
+            options: question.options,
+            correct_index: question.correctIndex,
+            explanation: question.explanation,
+            topic: question.topic,
+            order_index: index,
+          })),
+        });
+      } catch (error) {
+        pushToast('Assessment could not be published: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
-      const questionRows = assessment.questions.map((question, index) => ({
-        assessment_id: createdRow.id,
-        question: question.question,
-        code_snippet: question.codeSnippet || null,
-        options: question.options,
-        correct_index: question.correctIndex,
-        explanation: question.explanation,
-        topic: question.topic,
-        order_index: index,
-      }));
-      const { data: savedQuestions, error: questionError } = await supabase.from('assessment_questions')
-        .insert(questionRows).select('*');
-      if (questionError || !savedQuestions) {
-        await supabase.from('assessments').delete().eq('id', createdRow.id);
-        pushToast('Assessment question could not be saved; the incomplete assessment was rolled back. ' + (questionError?.message || ''), 'error');
-        return false;
-      }
+      const createdRow = published.assessment;
+      const savedQuestions = published.questions;
       const created: AssessmentItem = {
         id: createdRow.id,
         title: createdRow.title,
@@ -1549,88 +1545,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    let table: 'students' | 'companies' | 'colleges' = entity === 'student' ? 'students' : entity === 'company' ? 'companies' : 'colleges';
-    const { data: target, error: targetError } = await (supabase as any)
-      .from(table).select('id, profile_id, name').eq('id', id).maybeSingle();
-    if (targetError || !target) {
-      pushToast('Could not find the account to update: ' + (targetError?.message || 'Record not found.'), 'error');
-      return;
+    try {
+      const { target, action, auditError } = await updateGovernedAccountStatus(
+        entity, id, accountStatus, { id: authData.user.id, name: session.name }
+      );
+      setState((prev) => ({
+        ...prev,
+        students: entity === 'student' ? prev.students.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.students,
+        companies: entity === 'company' ? prev.companies.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.companies,
+        colleges: entity === 'college' ? prev.colleges.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.colleges,
+        activities: appendActivity(session.name, 'admin', action, prev),
+      }));
+      if (auditError) pushToast('Account status saved, but audit logging failed: ' + auditError.message, 'error');
+      else pushToast(`Account ${accountStatus.toLowerCase()} and linked sign-in access updated for ${target.name}.`);
+    } catch (error) {
+      pushToast('Account status was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
     }
-
-    const { error: updateError } = await (supabase as any).from(table)
-      .update({ account_status: accountStatus, updated_at: new Date().toISOString() }).eq('id', id);
-    if (updateError) {
-      pushToast('Account status was not saved: ' + updateError.message, 'error');
-      return;
-    }
-
-    let affectedProfileIds: string[] = target.profile_id ? [target.profile_id] : [];
-    if (entity === 'company') {
-      const { data: memberships, error: membershipError } = await supabase
-        .from('company_memberships').select('profile_id').eq('company_id', id);
-      if (membershipError) {
-        pushToast('Company status saved, but recruiter profile access could not be synchronized: ' + membershipError.message, 'error');
-      } else {
-        affectedProfileIds = [...new Set([...affectedProfileIds, ...(memberships || []).map((m) => m.profile_id)])];
-      }
-    }
-    if (affectedProfileIds.length) {
-      const { error: profileUpdateError } = await supabase.from('profiles')
-        .update({ account_status: accountStatus, updated_at: new Date().toISOString() })
-        .in('id', affectedProfileIds);
-      if (profileUpdateError) {
-        pushToast('Organization status saved, but linked sign-in access could not be synchronized: ' + profileUpdateError.message, 'error');
-        return;
-      }
-    }
-
-    const action = `${accountStatus === 'Suspended' ? 'Suspended' : 'Activated'} ${entity} account "${target.name}" (record ${id})`;
-    const { error: auditError } = await supabase.from('platform_activities').insert({
-      actor_profile_id: authData.user.id, actor: session.name, role: 'admin', action,
-    });
-    setState((prev) => ({
-      ...prev,
-      students: entity === 'student' ? prev.students.map((s) => s.id === id ? { ...s, accountStatus } : s) : prev.students,
-      companies: entity === 'company' ? prev.companies.map((v) => v.id === id ? { ...v, accountStatus } : v) : prev.companies,
-      colleges: entity === 'college' ? prev.colleges.map((v) => v.id === id ? { ...v, accountStatus } : v) : prev.colleges,
-      activities: appendActivity(session.name, 'admin', action, prev),
-    }));
-    if (auditError) pushToast('Account status saved, but audit logging failed: ' + auditError.message, 'error');
-    else pushToast(`Account ${accountStatus.toLowerCase()} and linked sign-in access updated.`);
   };
 
   const toggleCompanyVerified = async (companyId: string) => {
     if (session?.role !== 'admin') { pushToast('Only an authenticated platform admin can verify companies.', 'error'); return; }
-    const company = state.companies.find(c => c.id === companyId);
+    const company = state.companies.find((item) => item.id === companyId);
     if (!company) return;
     const nextVerified = !company.verified;
-    const { error } = await supabase.from('companies').update({ verified: nextVerified, updated_at: new Date().toISOString() }).eq('id', companyId);
-    if (error) { pushToast('Company verification failed: ' + error.message, 'error'); return; }
-    const { data: authData } = await supabase.auth.getUser();
-    const auditAction = (nextVerified ? 'Verified company ' : 'Revoked company verification for ') + company.name + ' (company ' + companyId + ')';
-    const { error: auditError } = await supabase.from('platform_activities').insert({
-      actor_profile_id: authData.user?.id || session.userId, actor: session.name, role: 'admin', action: auditAction,
-    });
-    setState(prev => ({ ...prev, companies: prev.companies.map(c => c.id === companyId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', auditAction, prev) }));
-    if (auditError) pushToast('Company verification saved, but audit logging failed: ' + auditError.message, 'error');
-    else pushToast(nextVerified ? 'Company verified successfully.' : 'Company verification revoked.');
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user || authData.user.id !== session.userId) {
+      pushToast('Your administrator session could not be confirmed.', 'error');
+      return;
+    }
+    try {
+      const { action, auditError } = await setOrganizationVerification(
+        'company', companyId, nextVerified, { id: authData.user.id, name: session.name }
+      );
+      setState((prev) => ({
+        ...prev,
+        companies: prev.companies.map((item) => item.id === companyId ? { ...item, verified: nextVerified } : item),
+        activities: appendActivity(session.name, 'admin', action, prev),
+      }));
+      if (auditError) pushToast('Company verification saved, but audit logging failed: ' + auditError.message, 'error');
+      else pushToast(nextVerified ? 'Company verified successfully.' : 'Company verification revoked.');
+    } catch (error) {
+      pushToast('Company verification failed: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+    }
   };
-
-  const toggleCollegeVerified = async (collegeId: string) => {
+  const toggleCollegeVerif  const toggleCollegeVerified = async (collegeId: string) => {
     if (session?.role !== 'admin') { pushToast('Only an authenticated platform admin can verify colleges.', 'error'); return; }
-    const college = state.colleges.find(c => c.id === collegeId);
+    const college = state.colleges.find((item) => item.id === collegeId);
     if (!college) return;
     const nextVerified = !college.verified;
-    const { error } = await supabase.from('colleges').update({ verified: nextVerified, updated_at: new Date().toISOString() }).eq('id', collegeId);
-    if (error) { pushToast('College verification failed: ' + error.message, 'error'); return; }
-    const { data: authData } = await supabase.auth.getUser();
-    const auditAction = (nextVerified ? 'Verified college ' : 'Revoked college verification for ') + college.name + ' (college ' + collegeId + ')';
-    const { error: auditError } = await supabase.from('platform_activities').insert({
-      actor_profile_id: authData.user?.id || session.userId, actor: session.name, role: 'admin', action: auditAction,
-    });
-    setState(prev => ({ ...prev, colleges: prev.colleges.map(c => c.id === collegeId ? { ...c, verified: nextVerified } : c), activities: appendActivity(session.name, 'admin', auditAction, prev) }));
-    if (auditError) pushToast('College verification saved, but audit logging failed: ' + auditError.message, 'error');
-    else pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user || authData.user.id !== session.userId) {
+      pushToast('Your administrator session could not be confirmed.', 'error');
+      return;
+    }
+    try {
+      const { action, auditError } = await setOrganizationVerification(
+        'college', collegeId, nextVerified, { id: authData.user.id, name: session.name }
+      );
+      setState((prev) => ({
+        ...prev,
+        colleges: prev.colleges.map((item) => item.id === collegeId ? { ...item, verified: nextVerified } : item),
+        activities: appendActivity(session.name, 'admin', action, prev),
+      }));
+      if (auditError) pushToast('College verification saved, but audit logging failed: ' + auditError.message, 'error');
+      else pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
+    } catch (error) {
+      pushToast('College verification failed: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+    }
   };
 
   const setJobApproval = async (
@@ -1711,25 +1692,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resolveReport = async (reportId: string, status: 'Resolved' | 'Dismissed'): Promise<boolean> => {
-    if (session) {
-      if (session.role !== 'admin') {
-        pushToast('Only a platform administrator can resolve reports.', 'error');
-        return false;
-      }
-      const { error } = await supabase.from('reports')
-        .update({ status, updated_at: new Date().toISOString() }).eq('id', reportId);
-      if (error) {
-        pushToast('Report status was not saved: ' + error.message, 'error');
-        return false;
-      }
+    if (session?.role !== 'admin') {
+      pushToast('Only a platform administrator can resolve reports.', 'error');
+      return false;
     }
-    setState((prev) => ({
-      ...prev,
-      reports: prev.reports.map((report) => report.id === reportId ? { ...report, status } : report),
-      activities: appendActivity(session?.name || 'Platform Admin', 'admin', `Marked moderation report as ${status}`, prev),
-    }));
-    pushToast(`Report marked as ${status}.`);
-    return true;
+    try {
+      await updateModerationReport(reportId, status);
+      setState((prev) => ({
+        ...prev,
+        reports: prev.reports.map((report) => report.id === reportId ? { ...report, status } : report),
+        activities: appendActivity(session.name, 'admin', `Marked moderation report as ${status}`, prev),
+      }));
+      pushToast(`Report marked as ${status}.`);
+      return true;
+    } catch (error) {
+      pushToast('Report status was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+      return false;
+    }
   };
 
   const markNotificationRead = async (notifId: string): Promise<void> => {
