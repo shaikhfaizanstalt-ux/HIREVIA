@@ -710,6 +710,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [session?.role, session?.userId, liveStudent?.id]);
 
+  // Keep the notification bell current after database-triggered events.
+  useEffect(() => {
+    if (!session?.userId) return;
+    let cancelled = false;
+
+    const refreshNotifications = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('recipient_profile_id', session.userId)
+        .order('created_at', { ascending: false });
+      if (cancelled || error) return;
+
+      const notifications: AppNotification[] = (data || []).map((row) => ({
+        id: row.id,
+        recipientRole: row.recipient_role as UserRole,
+        title: row.title,
+        message: row.message,
+        timestamp: row.created_at,
+        read: row.read,
+        category: row.category as AppNotification['category'],
+      }));
+      setState((prev) => ({ ...prev, notifications }));
+    };
+
+    void refreshNotifications();
+    const timer = window.setInterval(() => { void refreshNotifications(); }, 30000);
+    window.addEventListener('focus', refreshNotifications);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshNotifications);
+    };
+  }, [session?.userId]);
+
   const toggleTheme = () => {
     setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
