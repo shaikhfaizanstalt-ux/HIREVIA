@@ -96,7 +96,7 @@ export const StudentInterviewPrep: React.FC = () => {
     };
     void loadInterviewData();
     return () => { cancelled = true; };
-  }, [session?.userId, session?.role, pushToast]);
+  }, [session?.userId, session?.role]);
 
   const filteredQuestions = useMemo(() => {
     const term = search.trim().toLowerCase();
