@@ -101,7 +101,7 @@ These files were not rewritten in this pass.
 | Mobile / tablet / desktop visual QA | Not run | Requires live browser/device viewport testing. |
 | Screen-reader / keyboard-only test | Not run | Requires assistive technology and manual interaction. |
 | Color contrast audit | Not run | Token values were not independently measured against WCAG contrast ratios. |
-| Automated lint/build | Passed on latest reviewed main head | GitHub Actions run #115 completed `npm ci`, `npm run lint` (TypeScript type-check), and `npm run build` successfully; workflow cleanup was still finishing when checked. |
+| Automated lint/build | Passed on latest reviewed main head | GitHub Actions run #115 completed successfully, including `npm ci`, `npm run lint` (TypeScript type-check), and `npm run build`. |
 | Auth, routing, Supabase workflows | Preserved, not end-to-end retested | No auth, route, context, database, or migration files were changed in this pass. |
 | Before/after screenshots | Not available | No browser screenshot capture was performed; no screenshots are claimed. |
 
