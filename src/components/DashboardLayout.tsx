@@ -253,6 +253,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       className="min-h-screen flex"
       style={{ backgroundColor: 'var(--bg-main)', color: 'var(--text-primary)' }}
     >
+      <a href="#hirevia-main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:px-4 focus:py-3 focus:font-semibold" style={{ backgroundColor: "var(--accent-neon)", color: "var(--neon-contrast)" }}>
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside
         className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r sticky top-0 h-screen"
@@ -561,7 +564,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main id="hirevia-main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto outline-none">
           {children}
         </main>
       </div>
