@@ -18,10 +18,11 @@ import {
   YAxis,
 } from 'recharts';
 import { useApp } from '../../context/AppContext';
-import { AssessmentAttempt, AssessmentCategory, AssessmentItem } from '../../types';
+import { supabase } from '../../lib/supabase';
+import { AssessmentAttempt, AssessmentCategory, AssessmentItem, AssessmentQuestion } from '../../types';
 
 export const StudentAssessments: React.FC = () => {
-  const { assessments, attempts, activeStudent, submitAssessmentAttempt, theme } = useApp();
+  const { assessments, attempts, activeStudent, submitAssessmentAttempt, theme, pushToast } = useApp();
 
   const [categoryFilter, setCategoryFilter] = useState<'All' | AssessmentCategory>('All');
   const [activeAssessment, setActiveAssessment] = useState<AssessmentItem | null>(null);
@@ -29,6 +30,7 @@ export const StudentAssessments: React.FC = () => {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [reviewAttempt, setReviewAttempt] = useState<AssessmentAttempt | null>(null);
+  const [reviewQuestions, setReviewQuestions] = useState<AssessmentQuestion[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const activeList = assessments.filter(
@@ -52,6 +54,8 @@ export const StudentAssessments: React.FC = () => {
 
   const startAssessment = (asm: AssessmentItem) => {
     setReviewAttempt(null);
+    setReviewQuestions([]);
+    setIsSubmitting(false);
     setActiveAssessment(asm);
     setCurrentIdx(0);
     setAnswers({});
@@ -62,19 +66,6 @@ export const StudentAssessments: React.FC = () => {
     if (!activeAssessment || isSubmitting) return;
     setIsSubmitting(true);
     const total = activeAssessment.questions.length;
-    let score = 0;
-    const topicMap = new Map<string, { correct: number; total: number }>();
-
-    activeAssessment.questions.forEach((q) => {
-      const isCorrect = answers[q.id] === q.correctIndex;
-      if (isCorrect) score += 1;
-      const prev = topicMap.get(q.topic) || { correct: 0, total: 0 };
-      topicMap.set(q.topic, {
-        correct: prev.correct + (isCorrect ? 1 : 0),
-        total: prev.total + 1,
-      });
-    });
-
     const elapsed = Math.max(
       10,
       activeAssessment.durationMinutes * 60 - Math.max(0, secondsLeft)
@@ -85,19 +76,33 @@ export const StudentAssessments: React.FC = () => {
       assessmentTitle: activeAssessment.title,
       category: activeAssessment.category,
       studentId: activeStudent.id,
-      score,
+      score: 0,
       totalQuestions: total,
       timeTakenSeconds: elapsed,
       answers,
-      topicBreakdown: Array.from(topicMap.entries()).map(([topic, stats]) => ({
-        topic,
-        ...stats,
-      })),
+      topicBreakdown: [],
     });
 
     if (!created) {
       setIsSubmitting(false);
       return;
+    }
+    const { data: reviewRows, error: reviewError } = await (supabase as any).rpc('get_assessment_attempt_review', {
+      p_assessment_id: created.assessmentId,
+    });
+    if (reviewError) {
+      pushToast('Your score was saved, but answer explanations could not be loaded: ' + reviewError.message, 'info');
+      setReviewQuestions([]);
+    } else {
+      setReviewQuestions((reviewRows || []).map((row: any) => ({
+        id: row.id,
+        question: row.question,
+        codeSnippet: row.code_snippet || undefined,
+        options: row.options || [],
+        correctIndex: row.correct_index,
+        explanation: row.explanation || '',
+        topic: row.topic || 'General',
+      })));
     }
     setActiveAssessment(null);
     setReviewAttempt(created);
@@ -408,7 +413,11 @@ export const StudentAssessments: React.FC = () => {
         {sourceAssessment && (
           <div className="space-y-4">
             <h2 className="text-base font-bold">Answer Review & Explanations</h2>
-            {sourceAssessment.questions.map((q, idx) => {
+            {reviewQuestions.length === 0 ? (
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                Your result was saved and graded securely. Answer explanations are temporarily unavailable; return to the Assessment Centre and reopen the result after refreshing.
+              </p>
+            ) : reviewQuestions.map((q, idx) => {
               const userChoice = reviewAttempt.answers[q.id];
               const isCorrect = userChoice === q.correctIndex;
               return (
