@@ -591,9 +591,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const isStudent = session.role === 'student';
       const shouldLoadCampusRecords = isAdmin || isCollege;
 
-      const requests: Promise<any>[] = [];
+      const requests: Array<PromiseLike<any>> = [];
       const keys: string[] = [];
-      const add = (key: string, request: Promise<any>) => { keys.push(key); requests.push(request); };
+      const add = (key: string, request: PromiseLike<any>) => { keys.push(key); requests.push(request); };
 
       if (shouldLoadCampusRecords) {
         add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
