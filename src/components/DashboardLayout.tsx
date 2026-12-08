@@ -57,6 +57,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [isProjectOwner, setIsProjectOwner] = useState(false);
   const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
+  const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
 
   // Allow keyboard users to dismiss overlays and dropdowns consistently.
   useEffect(() => {
@@ -69,6 +71,40 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [sidebarOpen, notifOpen, userMenuOpen]);
+
+  // Keep keyboard focus inside the mobile navigation while it is open, then return focus to its trigger.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const navigation = mobileNavRef.current;
+    if (!navigation) return;
+    const getFocusable = () => Array.from(navigation.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ));
+    getFocusable()[0]?.focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        navigation.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    navigation.addEventListener('keydown', trapFocus);
+    return () => {
+      navigation.removeEventListener('keydown', trapFocus);
+      mobileNavTriggerRef.current?.focus();
+    };
+  }, [sidebarOpen]);
 
   // Every role workspace requires a real Supabase session whose profile role matches the route.
   // This blocks local/demo role impersonation and direct URL access without authentication.
@@ -300,6 +336,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             aria-hidden="true"
           />
           <aside
+            ref={mobileNavRef}
+            tabIndex={-1}
             id="hirevia-mobile-navigation"
             className="relative w-72 max-w-[82vw] h-full flex flex-col border-r z-10"
             style={{
@@ -341,6 +379,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         >
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={mobileNavTriggerRef}
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation menu"
