@@ -43,6 +43,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     markNotificationRead,
     markAllNotificationsRead,
     activeStudent,
+    updateStudentProfile,
     activeCompany,
     activeCollege,
   } = useApp();
@@ -124,6 +125,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       const { data } = supabase.storage.from('profile-avatars').getPublicUrl(path);
       const { error: profileError } = await (supabase as any).from('profiles').update({ avatar_url: data.publicUrl }).eq('id', session.userId);
       if (profileError) throw profileError;
+      if (session.role === 'student') {
+        updateStudentProfile(activeStudent.id, { avatarUrl: data.publicUrl });
+      }
       setAvatarUrl(data.publicUrl);
       window.dispatchEvent(new CustomEvent('hirevia:avatar-updated', { detail: data.publicUrl }));
     } catch (error) {
