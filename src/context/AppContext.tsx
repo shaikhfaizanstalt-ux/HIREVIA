@@ -566,6 +566,139 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [session?.role, session?.userId]);
 
+  // Replace prototype collections with records visible to the authenticated user.
+  // The UI must never present seeded demo records as live platform activity.
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    setState((prev) => ({
+      ...prev,
+      students: [],
+      companies: [],
+      colleges: [],
+      applications: [],
+      assessments: [],
+      attempts: [],
+      drives: [],
+      notifications: [],
+      reports: [],
+      activities: [],
+    }));
+
+    const loadWorkspaceData = async () => {
+      const isAdmin = session.role === 'admin';
+      const isCollege = session.role === 'college';
+      const isStudent = session.role === 'student';
+      const shouldLoadCampusRecords = isAdmin || isCollege;
+
+      const requests: Promise<any>[] = [];
+      const keys: string[] = [];
+      const add = (key: string, request: Promise<any>) => { keys.push(key); requests.push(request); };
+
+      if (shouldLoadCampusRecords) {
+        add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
+        add('companies', supabase.from('companies').select('*').order('created_at', { ascending: false }));
+        if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
+      }
+      if (isStudent || isAdmin) {
+        add('assessments', supabase.from('assessments').select('*, assessment_questions(*)').order('created_at', { ascending: false }));
+      }
+      if (isStudent && liveStudent?.id) {
+        add('attempts', supabase.from('assessment_attempts').select('*, assessments(title, category)').eq('student_id', liveStudent.id).order('completed_at', { ascending: false }));
+      }
+      add('notifications', supabase.from('notifications').select('*').eq('recipient_profile_id', session.userId).order('created_at', { ascending: false }));
+      if (isAdmin) {
+        add('reports', supabase.from('reports').select('*').order('created_at', { ascending: false }));
+        add('activities', supabase.from('platform_activities').select('*').order('created_at', { ascending: false }).limit(50));
+      }
+
+      const results = await Promise.all(requests);
+      if (cancelled) return;
+      const loaded: Record<string, any> = {};
+      results.forEach((result, index) => {
+        const key = keys[index];
+        if (result.error) {
+          pushToast(`Could not load ${key} from HireVia: ${result.error.message}`, 'error');
+          return;
+        }
+        loaded[key] = result.data || [];
+      });
+
+      setState((prev) => {
+        const next = { ...prev };
+        if (loaded.students) {
+          next.students = loaded.students.map((row: any) => mapStudentRow(row));
+        }
+        if (loaded.companies) {
+          next.companies = loaded.companies.map((row: any) => ({
+            id: row.id, name: row.name, initials: row.initials, industry: row.industry,
+            location: row.location, website: row.website, size: row.size,
+            description: row.description || '', recruiterName: row.recruiter_name,
+            recruiterEmail: row.recruiter_email, verified: row.verified,
+            accountStatus: row.account_status,
+          }));
+        }
+        if (loaded.drives) {
+          next.drives = loaded.drives.map((row: any) => ({
+            id: row.id, collegeId: row.college_id, title: row.title, driveDate: row.drive_date,
+            companyIds: row.company_ids || [], eligibleDepartments: row.eligible_departments || [],
+            minCgpa: Number(row.min_cgpa || 0), status: row.status,
+            registeredStudentIds: row.registered_student_ids || [],
+            shortlistedCount: row.shortlisted_count || 0, selectedCount: row.selected_count || 0,
+            description: row.description || '',
+          }));
+        }
+        if (loaded.assessments) {
+          next.assessments = loaded.assessments.map((row: any) => ({
+            id: row.id, title: row.title, category: row.category, difficulty: row.difficulty,
+            durationMinutes: row.duration_minutes, description: row.description || '',
+            isActive: row.is_active,
+            questions: (row.assessment_questions || []).sort((a: any, b: any) => a.order_index - b.order_index).map((q: any) => ({
+              id: q.id, question: q.question, codeSnippet: q.code_snippet || undefined,
+              options: q.options || [], correctIndex: q.correct_index,
+              explanation: q.explanation || '', topic: q.topic || 'General',
+            })),
+          }));
+        }
+        if (loaded.attempts) {
+          next.attempts = loaded.attempts.map((row: any) => ({
+            id: row.id, assessmentId: row.assessment_id,
+            assessmentTitle: row.assessments?.title || 'Assessment',
+            category: row.assessments?.category || 'Technical MCQ',
+            studentId: row.student_id, completedAt: row.completed_at,
+            score: row.score, totalQuestions: row.total_questions,
+            timeTakenSeconds: row.time_taken_seconds, answers: row.answers || {},
+            topicBreakdown: row.topic_breakdown || [],
+          }));
+        }
+        if (loaded.notifications) {
+          next.notifications = loaded.notifications.map((row: any) => ({
+            id: row.id, recipientRole: row.recipient_role, title: row.title,
+            message: row.message, timestamp: row.created_at, read: row.read,
+            category: row.category,
+          }));
+        }
+        if (loaded.reports) {
+          next.reports = loaded.reports.map((row: any) => ({
+            id: row.id, targetType: row.target_type, targetName: row.target_name,
+            reportedBy: row.reported_by, reason: row.reason,
+            createdAt: row.created_at, status: row.status,
+          }));
+        }
+        if (loaded.activities) {
+          next.activities = loaded.activities.map((row: any) => ({
+            id: row.id, actor: row.actor, role: row.role, action: row.action,
+            timestamp: row.created_at,
+          }));
+        }
+        return next;
+      });
+    };
+
+    void loadWorkspaceData();
+    return () => { cancelled = true; };
+  }, [session?.role, session?.userId, liveStudent?.id]);
+
   const toggleTheme = () => {
     setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
@@ -1605,7 +1738,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         ...state,
         // Do not show demo-only activity/notifications to a newly registered real student.
-        notifications: session?.role === 'student' ? [] : state.notifications,
+        notifications: state.notifications,
         activities: session?.role === 'student' ? [] : state.activities,
         theme,
         toggleTheme,
