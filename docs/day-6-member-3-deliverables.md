@@ -5,14 +5,15 @@ Branch: main
 ## 1. Interview preparation question bank
 
 A reusable starter question bank has been added at `src/data/interviewQuestionBank.ts`.
-It contains 15 reviewed starter items: 5 Technical, 5 HR, and 5 Aptitude & Reasoning. Each item has an ID, title, category, difficulty, question, answer, and optional explanation.
+It contains 32 reviewed items: 8 Technical, 8 HR, 8 Aptitude & Reasoning, and 8 Programming. Each item has an ID, title, category, difficulty, question, answer, and optional explanation.
 
 The collection is intentionally an interview-preparation study bank, not a timed quiz. HR answers are model structures/examples and should be personalized truthfully by each candidate.
 
 ### Coverage
-- Technical: OOP, DBMS, C vs C++, SQL joins, REST/HTTP.
-- HR: self-introduction, strengths, selection rationale, teamwork challenge (STAR), career goals.
-- Aptitude & Reasoning: percentages, ratios, time and work, number series, logical ordering.
+- Technical: OOP, DBMS, C vs C++, SQL joins, REST/HTTP, ACID transactions, indexes, processes and threads.
+- HR: self-introduction, strengths, selection rationale, teamwork challenge (STAR), career goals, receiving feedback, managing conflict, development areas.
+- Aptitude & Reasoning: percentages, ratios, time and work, number series, logical ordering, weighted averages, probability, relative speed.
+- Programming: variables/data types, loops, arrays, palindrome checks, binary search, Big-O, recursion, linked-list cycle detection.
 
 ## 2. Interview preparation module specification
 
@@ -21,11 +22,11 @@ The student navigation already contains **Assessments** at `/student/assessments
 
 ### Recommended MVP experience
 1. Add a student navigation entry named **Interview Prep** and route `/student/interview-prep`.
-2. Landing view: three category cards — Technical Interviews, HR Interviews, Aptitude & Reasoning — with question counts.
+2. Landing view: four category cards — Technical, HR, Aptitude & Reasoning, and Programming — with question counts.
 3. Browse view: searchable/filterable question list; filters for category and difficulty (Beginner, Intermediate, Advanced).
 4. Study view: show title, category, difficulty, question, and answer. Keep answer collapsed behind “Show answer” initially so learners can practise recall.
 5. Navigation: Previous / Next controls, disabled at list boundaries; preserve the selected category and difficulty while navigating.
-6. Progress: show “Question n of N” and a progress bar for the current filtered set. Persist completed/reviewed question IDs per signed-in student only after a deliberate “Mark as reviewed” action. Do not count merely opening a question as completion.
+6. Progress: show “Question n of N” and a progress bar for the current filtered set. Persist reviewed question IDs and bookmarks per student record ID in Supabase, with account-scoped browser storage as a local fallback. Do not count merely opening a question as completion.
 7. Empty states: explain when no questions match selected filters and provide a clear reset action.
 8. Accessibility: keyboard-operable controls, visible focus, semantic headings, and answer text that works with screen readers.
 
@@ -146,3 +147,45 @@ The audit records use the existing `platform_activities` table and its existing 
 - Suspending an account updates its profile status, so route access is denied on the next workspace check/refresh; an already-open session is not forcibly revoked remotely by this client-side change.
 - Existing Supabase advisor warnings about SECURITY DEFINER function execution, mutable search_path, and overlapping/per-row RLS policies remain. They were not modified because several functions are used by current application authorization and assessment workflows; blanket revocation could break or weaken the application.
 - Registration provisioning and live negative-permission tests still require real browser sessions and test accounts.
+
+
+## 8. Member 3 task completion update — 8 December 2026
+
+### Question bank expansion
+- Expanded the bank from 15 to **32 questions**.
+- Added the required fourth category, **Programming**.
+- Current live Supabase question counts:
+  - Technical: 8
+  - HR: 8
+  - Aptitude & Reasoning: 8
+  - Programming: 8
+- Every question has an answer; each has an explanation/tip.
+- All three difficulty levels are represented across the question bank.
+- Added migration `20261208093000_member_3_interview_question_bank_expansion.sql`, which expands the category constraint and inserts the additional 17 questions.
+- The migration was applied successfully to the connected HireVia Supabase project. A verification query confirmed 32 active questions and the four expected categories.
+
+### Per-student progress
+- The existing Member 2 migration created `student_interview_progress` and `student_interview_bookmarks`, each linked to a `students.id` with unique (student_id, question_id) constraints.
+- RLS policies restrict student reads/writes to the owning student record; admins can read. The Interview Prep page loads progress/bookmarks using the signed-in profile's linked student ID and persists review/bookmark changes to these tables.
+- Browser fallback keys are also suffixed with the authenticated profile ID, preventing two signed-in student profiles in the same browser from sharing local progress.
+- **Code/database implementation is complete; a real two-account browser switch test remains for Tirth.** Use two different student accounts, mark different questions in each, sign out/in between them, and verify each account sees only its own progress.
+
+### Admin verification workflow — user-run test
+Tirth reported that the Recruiters page navigation and all action buttons work. He successfully tested Verify, Revoke Verify, Suspend, and Activate; after refreshing, the status changes remained correct. The UI displayed the confirmation that the account was suspended and linked sign-in access was updated. This is recorded as a user-confirmed browser test, not an automated browser test.
+
+### Interview Prep interface — user-run test
+Tirth reported that the Interview Prep interface was working perfectly during his test of the initial version. The expanded Programming category and 32-question bank have now been deployed to the database and code; the updated live interface should be refreshed and checked once more.
+
+### Remaining manual verification
+1. Refresh the live Interview Prep page and confirm all four categories appear, including Programming, with eight questions each.
+2. Verify all difficulty filters and a sample answer/explanation in each category.
+3. Use two separate student accounts to prove progress/bookmarks remain isolated after switching accounts and signing back in.
+4. Continue admin checks only if required beyond the assigned recruiter verification workflow (the Recruiters workflow has been user-tested and passed).
+5. Capture any new UI/data mismatch as a bug with reproduction steps and screenshot.
+
+### Current bug report disposition
+- Previously identified account suspension persistence issue: implementation updated to write organization/student/college account status and linked profile status to Supabase; Tirth's recruiter suspend/reactivate browser test passed.
+- Previously identified missing durable job decision audit: implementation now writes platform activity records for successful Supabase-backed job decisions. Live approve/reject audit verification remains untested.
+- Previously identified missing verification audit: implementation writes platform activity records for company and college verification changes. Live activity-record verification remains untested.
+- Interview Prep progress isolation: implementation is keyed to student IDs in Supabase and profile IDs in local fallback; two-account end-to-end verification remains pending.
+- No new bug was reported during Tirth's recruiter workflow and initial Interview Prep tests.
