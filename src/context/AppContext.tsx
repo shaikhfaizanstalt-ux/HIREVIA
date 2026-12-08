@@ -104,19 +104,19 @@ interface AppContextValue extends StoredState {
   applyToJob: (jobId: string, coverNote: string) => Promise<{ ok: boolean; message: string }>;
   updateApplicationStatus: (appId: string, status: ApplicationStatus, interviewDate?: string) => Promise<boolean>;
   withdrawApplication: (appId: string) => Promise<boolean>;
-  submitAssessmentAttempt: (attempt: Omit<AssessmentAttempt, 'id' | 'completedAt'>) => AssessmentAttempt;
-  toggleAssessmentActive: (assessmentId: string) => void;
-  addAssessment: (assessment: Omit<AssessmentItem, 'id'>) => void;
-  createPlacementDrive: (drive: Omit<PlacementDrive, 'id' | 'registeredStudentIds' | 'shortlistedCount' | 'selectedCount'>) => void;
+  submitAssessmentAttempt: (attempt: Omit<AssessmentAttempt, 'id' | 'completedAt'>) => Promise<AssessmentAttempt | null>;
+  toggleAssessmentActive: (assessmentId: string) => Promise<boolean>;
+  addAssessment: (assessment: Omit<AssessmentItem, 'id'>) => Promise<boolean>;
+  createPlacementDrive: (drive: Omit<PlacementDrive, 'id' | 'registeredStudentIds' | 'shortlistedCount' | 'selectedCount'>) => Promise<boolean>;
   toggleStudentEligibility: (studentId: string) => void;
   updateStudentPlacementStatus: (studentId: string, status: StudentRecord['placementStatus']) => void;
   setAccountStatus: (entity: 'student' | 'company' | 'college', id: string, status: AccountStatus) => void;
   toggleCompanyVerified: (companyId: string) => void;
   toggleCollegeVerified: (collegeId: string) => void;
   setJobApproval: (jobId: string, status: JobApprovalStatus, rejectionReason?: string) => Promise<boolean>;
-  resolveReport: (reportId: string, status: 'Resolved' | 'Dismissed') => void;
-  markNotificationRead: (notifId: string) => void;
-  markAllNotificationsRead: (role: UserRole) => void;
+  resolveReport: (reportId: string, status: 'Resolved' | 'Dismissed') => Promise<boolean>;
+  markNotificationRead: (notifId: string) => Promise<void>;
+  markAllNotificationsRead: (role: UserRole) => Promise<void>;
   resetDemoData: () => void;
   toasts: ToastMessage[];
   pushToast: (text: string, variant?: ToastMessage['variant']) => void;
@@ -1406,95 +1406,202 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const submitAssessmentAttempt = (
+  const submitAssessmentAttempt = async (
     attempt: Omit<AssessmentAttempt, 'id' | 'completedAt'>
-  ): AssessmentAttempt => {
+  ): Promise<AssessmentAttempt | null> => {
+    if (session) {
+      if (session.role !== 'student' || !liveStudent || liveStudent.id !== attempt.studentId) {
+        pushToast('Only the signed-in student can submit this assessment.', 'error');
+        return null;
+      }
+      const assessment = state.assessments.find((item) => item.id === attempt.assessmentId && item.isActive);
+      if (!assessment) {
+        pushToast('This assessment is no longer available. Refresh the assessment centre.', 'error');
+        return null;
+      }
+      const { data, error } = await supabase.from('assessment_attempts').insert({
+        assessment_id: attempt.assessmentId,
+        student_id: liveStudent.id,
+        score: attempt.score,
+        total_questions: attempt.totalQuestions,
+        time_taken_seconds: attempt.timeTakenSeconds,
+        answers: attempt.answers,
+        topic_breakdown: attempt.topicBreakdown,
+      }).select('*').single();
+      if (error || !data) {
+        pushToast('Assessment could not be saved: ' + (error?.message || 'No attempt record returned.'), 'error');
+        return null;
+      }
+      const created: AssessmentAttempt = {
+        ...attempt,
+        id: data.id,
+        completedAt: data.completed_at,
+      };
+      setState((prev) => ({ ...prev, attempts: [created, ...prev.attempts] }));
+      const pct = Math.round((created.score / Math.max(1, created.totalQuestions)) * 100);
+      pushToast(`Assessment submitted and saved — Score: ${created.score}/${created.totalQuestions} (${pct}%).`);
+      return created;
+    }
+
     const created: AssessmentAttempt = {
       ...attempt,
       id: `att-${Date.now()}`,
-      completedAt: '2026-12-01',
+      completedAt: new Date().toISOString(),
     };
-    const pct = Math.round((attempt.score / attempt.totalQuestions) * 100);
-    setState((prev) => ({
-      ...prev,
-      attempts: [created, ...prev.attempts],
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          recipientRole: 'student',
-          title: `Assessment Graded: ${attempt.assessmentTitle}`,
-          message: `You scored ${attempt.score}/${attempt.totalQuestions} (${pct}%). Topic breakdown added to your readiness profile.`,
-          timestamp: 'Just now',
-          read: false,
-          category: 'assessment',
-        },
-        ...prev.notifications,
-      ],
-      activities: appendActivity(
-        activeStudent.name,
-        'student',
-        `Completed ${attempt.assessmentTitle} with ${pct}% score`,
-        prev
-      ),
-    }));
-    pushToast(`Assessment submitted — Score: ${attempt.score}/${attempt.totalQuestions} (${pct}%)`);
+    setState((prev) => ({ ...prev, attempts: [created, ...prev.attempts] }));
+    pushToast(`Assessment submitted — Score: ${created.score}/${created.totalQuestions}.`);
     return created;
   };
 
-  const toggleAssessmentActive = (assessmentId: string) => {
+  const toggleAssessmentActive = async (assessmentId: string): Promise<boolean> => {
+    const current = state.assessments.find((item) => item.id === assessmentId);
+    if (!current) return false;
+    const nextActive = !current.isActive;
+    if (session) {
+      if (session.role !== 'admin') {
+        pushToast('Only a platform administrator can change assessment visibility.', 'error');
+        return false;
+      }
+      const { error } = await supabase.from('assessments')
+        .update({ is_active: nextActive, updated_at: new Date().toISOString() })
+        .eq('id', assessmentId);
+      if (error) {
+        pushToast('Assessment visibility was not saved: ' + error.message, 'error');
+        return false;
+      }
+    }
     setState((prev) => ({
       ...prev,
-      assessments: prev.assessments.map((a) =>
-        a.id === assessmentId ? { ...a, isActive: !a.isActive } : a
-      ),
+      assessments: prev.assessments.map((item) => item.id === assessmentId ? { ...item, isActive: nextActive } : item),
     }));
     pushToast('Assessment visibility updated.');
+    return true;
   };
 
-  const addAssessment = (assessment: Omit<AssessmentItem, 'id'>) => {
-    const created: AssessmentItem = {
-      ...assessment,
-      id: `asm-${Date.now()}`,
-    };
-    setState((prev) => ({
-      ...prev,
-      assessments: [created, ...prev.assessments],
-      activities: appendActivity('Platform Admin', 'admin', `Published new assessment "${created.title}"`, prev),
-    }));
+  const addAssessment = async (assessment: Omit<AssessmentItem, 'id'>): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'admin') {
+        pushToast('Only a platform administrator can publish assessments.', 'error');
+        return false;
+      }
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user || authData.user.id !== session.userId) {
+        pushToast('Your administrator session could not be confirmed.', 'error');
+        return false;
+      }
+      const { data: profile } = await supabase.from('profiles')
+        .select('role, account_status').eq('id', authData.user.id).maybeSingle();
+      if (profile?.role !== 'admin' || profile.account_status !== 'Active') {
+        pushToast('An active administrator account is required to publish assessments.', 'error');
+        return false;
+      }
+      const { data: createdRow, error: assessmentError } = await supabase.from('assessments').insert({
+        title: assessment.title,
+        category: assessment.category,
+        difficulty: assessment.difficulty,
+        duration_minutes: assessment.durationMinutes,
+        description: assessment.description,
+        is_active: assessment.isActive,
+      }).select('*').single();
+      if (assessmentError || !createdRow) {
+        pushToast('Assessment could not be published: ' + (assessmentError?.message || 'No record returned.'), 'error');
+        return false;
+      }
+      const questionRows = assessment.questions.map((question, index) => ({
+        assessment_id: createdRow.id,
+        question: question.question,
+        code_snippet: question.codeSnippet || null,
+        options: question.options,
+        correct_index: question.correctIndex,
+        explanation: question.explanation,
+        topic: question.topic,
+        order_index: index,
+      }));
+      const { data: savedQuestions, error: questionError } = await supabase.from('assessment_questions')
+        .insert(questionRows).select('*');
+      if (questionError || !savedQuestions) {
+        await supabase.from('assessments').delete().eq('id', createdRow.id);
+        pushToast('Assessment question could not be saved; the incomplete assessment was rolled back. ' + (questionError?.message || ''), 'error');
+        return false;
+      }
+      const created: AssessmentItem = {
+        id: createdRow.id,
+        title: createdRow.title,
+        category: createdRow.category,
+        difficulty: createdRow.difficulty,
+        durationMinutes: createdRow.duration_minutes,
+        description: createdRow.description,
+        isActive: createdRow.is_active,
+        questions: savedQuestions.map((row) => ({
+          id: row.id,
+          question: row.question,
+          codeSnippet: row.code_snippet || undefined,
+          options: row.options,
+          correctIndex: row.correct_index,
+          explanation: row.explanation,
+          topic: row.topic,
+        })),
+      };
+      setState((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
+      pushToast(`Assessment "${created.title}" published and saved.`);
+      return true;
+    }
+
+    const created: AssessmentItem = { ...assessment, id: `asm-${Date.now()}` };
+    setState((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
     pushToast(`Assessment "${created.title}" added.`);
+    return true;
   };
 
-  const createPlacementDrive: AppContextValue['createPlacementDrive'] = (drive) => {
-    const newDrive: PlacementDrive = {
+  const createPlacementDrive: AppContextValue['createPlacementDrive'] = async (drive) => {
+    if (session) {
+      if (session.role !== 'college' || !liveCollege || liveCollege.id !== drive.collegeId) {
+        pushToast('Only the signed-in college can create its placement drives.', 'error');
+        return false;
+      }
+      const { data, error } = await supabase.from('placement_drives').insert({
+        college_id: liveCollege.id,
+        title: drive.title,
+        drive_date: drive.driveDate,
+        company_ids: drive.companyIds,
+        eligible_departments: drive.eligibleDepartments,
+        min_cgpa: drive.minCgpa,
+        status: drive.status,
+        description: drive.description,
+      }).select('*').single();
+      if (error || !data) {
+        pushToast('Placement drive was not saved: ' + (error?.message || 'No record returned.'), 'error');
+        return false;
+      }
+      const created: PlacementDrive = {
+        id: data.id,
+        collegeId: data.college_id,
+        title: data.title,
+        driveDate: data.drive_date,
+        companyIds: data.company_ids || [],
+        eligibleDepartments: data.eligible_departments || [],
+        minCgpa: Number(data.min_cgpa),
+        status: data.status,
+        registeredStudentIds: data.registered_student_ids || [],
+        shortlistedCount: data.shortlisted_count || 0,
+        selectedCount: data.selected_count || 0,
+        description: data.description || '',
+      };
+      setState((prev) => ({ ...prev, drives: [created, ...prev.drives] }));
+      pushToast('Placement drive created and saved to HireVia.');
+      return true;
+    }
+
+    const created: PlacementDrive = {
       ...drive,
       id: `drv-${Date.now()}`,
       registeredStudentIds: [],
       shortlistedCount: 0,
       selectedCount: 0,
     };
-    setState((prev) => ({
-      ...prev,
-      drives: [newDrive, ...prev.drives],
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          recipientRole: 'student',
-          title: `New Campus Drive: ${drive.title}`,
-          message: `${activeCollege.shortName} scheduled a placement drive for ${drive.driveDate}.`,
-          timestamp: 'Just now',
-          read: false,
-          category: 'drive',
-        },
-        ...prev.notifications,
-      ],
-      activities: appendActivity(
-        activeCollege.coordinatorName,
-        'college',
-        `Created placement drive "${drive.title}"`,
-        prev
-      ),
-    }));
+    setState((prev) => ({ ...prev, drives: [created, ...prev.drives] }));
     pushToast(`Placement drive "${drive.title}" created.`);
+    return true;
   };
 
   const toggleStudentEligibility = (studentId: string) => {
@@ -1696,29 +1803,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const resolveReport = (reportId: string, status: 'Resolved' | 'Dismissed') => {
+  const resolveReport = async (reportId: string, status: 'Resolved' | 'Dismissed'): Promise<boolean> => {
+    if (session) {
+      if (session.role !== 'admin') {
+        pushToast('Only a platform administrator can resolve reports.', 'error');
+        return false;
+      }
+      const { error } = await supabase.from('reports')
+        .update({ status, updated_at: new Date().toISOString() }).eq('id', reportId);
+      if (error) {
+        pushToast('Report status was not saved: ' + error.message, 'error');
+        return false;
+      }
+    }
     setState((prev) => ({
       ...prev,
-      reports: prev.reports.map((r) => (r.id === reportId ? { ...r, status } : r)),
-      activities: appendActivity('Platform Admin', 'admin', `Marked moderation report as ${status}`, prev),
+      reports: prev.reports.map((report) => report.id === reportId ? { ...report, status } : report),
+      activities: appendActivity(session?.name || 'Platform Admin', 'admin', `Marked moderation report as ${status}`, prev),
     }));
     pushToast(`Report marked as ${status}.`);
+    return true;
   };
 
-  const markNotificationRead = (notifId: string) => {
+  const markNotificationRead = async (notifId: string): Promise<void> => {
+    if (session) {
+      const { error } = await supabase.from('notifications')
+        .update({ read: true, updated_at: new Date().toISOString() })
+        .eq('id', notifId).eq('recipient_profile_id', session.userId);
+      if (error) {
+        pushToast('Could not update notification: ' + error.message, 'error');
+        return;
+      }
+    }
     setState((prev) => ({
       ...prev,
-      notifications: prev.notifications.map((n) =>
-        n.id === notifId ? { ...n, read: true } : n
+      notifications: prev.notifications.map((notification) =>
+        notification.id === notifId ? { ...notification, read: true } : notification
       ),
     }));
   };
 
-  const markAllNotificationsRead = (role: UserRole) => {
+  const markAllNotificationsRead = async (role: UserRole): Promise<void> => {
+    if (session) {
+      if (session.role !== role) return;
+      const { error } = await supabase.from('notifications')
+        .update({ read: true, updated_at: new Date().toISOString() })
+        .eq('recipient_profile_id', session.userId).eq('read', false);
+      if (error) {
+        pushToast('Could not update notifications: ' + error.message, 'error');
+        return;
+      }
+    }
     setState((prev) => ({
       ...prev,
-      notifications: prev.notifications.map((n) =>
-        n.recipientRole === role ? { ...n, read: true } : n
+      notifications: prev.notifications.map((notification) =>
+        notification.recipientRole === role ? { ...notification, read: true } : notification
       ),
     }));
     pushToast('All notifications marked as read.', 'info');
