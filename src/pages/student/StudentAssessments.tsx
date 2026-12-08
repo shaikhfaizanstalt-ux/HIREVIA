@@ -29,6 +29,7 @@ export const StudentAssessments: React.FC = () => {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [reviewAttempt, setReviewAttempt] = useState<AssessmentAttempt | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const activeList = assessments.filter(
     (a) => a.isActive && (categoryFilter === 'All' || a.category === categoryFilter)
@@ -57,8 +58,9 @@ export const StudentAssessments: React.FC = () => {
     setSecondsLeft(asm.durationMinutes * 60);
   };
 
-  const handleFinishAssessment = () => {
-    if (!activeAssessment) return;
+  const handleFinishAssessment = async () => {
+    if (!activeAssessment || isSubmitting) return;
+    setIsSubmitting(true);
     const total = activeAssessment.questions.length;
     let score = 0;
     const topicMap = new Map<string, { correct: number; total: number }>();
@@ -78,7 +80,7 @@ export const StudentAssessments: React.FC = () => {
       activeAssessment.durationMinutes * 60 - Math.max(0, secondsLeft)
     );
 
-    const created = submitAssessmentAttempt({
+    const created = await submitAssessmentAttempt({
       assessmentId: activeAssessment.id,
       assessmentTitle: activeAssessment.title,
       category: activeAssessment.category,
@@ -93,8 +95,13 @@ export const StudentAssessments: React.FC = () => {
       })),
     });
 
+    if (!created) {
+      setIsSubmitting(false);
+      return;
+    }
     setActiveAssessment(null);
     setReviewAttempt(created);
+    setIsSubmitting(false);
   };
 
   const formatTimer = (sec: number) => {
