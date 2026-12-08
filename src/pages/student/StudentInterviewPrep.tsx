@@ -65,6 +65,12 @@ export const StudentInterviewPrep: React.FC = () => {
         setSyncing(false);
         return;
       }
+      // Clear the previous account's in-memory state immediately when the
+      // authenticated user changes. React preserves component state across
+      // session changes, so relying on useState initializers can leak badges.
+      setStudentId(null);
+      setReviewedIds(loadIds(`${REVIEWED_KEY}_${session.userId}`));
+      setBookmarkedIds(loadIds(`${BOOKMARKED_KEY}_${session.userId}`));
       setSyncing(true);
       const { data: student, error: studentError } = await supabase
         .from('students').select('id').eq('profile_id', session.userId).maybeSingle();
