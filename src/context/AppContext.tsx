@@ -318,7 +318,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let active = true;
     const applyUserSession = async (user: { id: string; email?: string } | null) => {
-      setAuthReady(false);
       if (!user) {
         if (active) {
           setSession(null);
