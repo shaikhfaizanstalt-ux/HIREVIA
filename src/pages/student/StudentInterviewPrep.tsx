@@ -12,7 +12,7 @@ import {
 } from '../../data/interviewQuestionBank';
 
 const CATEGORIES: Array<'All' | InterviewCategory> = [
-  'All', 'Technical', 'HR', 'Aptitude & Reasoning',
+  'All', 'Technical', 'HR', 'Aptitude & Reasoning', 'Programming',
 ];
 const DIFFICULTIES: Array<'All' | InterviewDifficulty> = [
   'All', 'Beginner', 'Intermediate', 'Advanced',
@@ -176,7 +176,7 @@ export const StudentInterviewPrep: React.FC = () => {
         </div>
         <h1 className="text-2xl font-bold tracking-tight">Interview Preparation</h1>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Practise technical, HR, and aptitude questions. Reveal answers, save useful questions,
+          Practise technical, HR, aptitude, and programming questions. Reveal answers, save useful questions,
           and track what you have reviewed.
         </p>
       </header>
@@ -195,8 +195,8 @@ export const StudentInterviewPrep: React.FC = () => {
         <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-secondary)' }}>
           <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: 'var(--accent-primary)' }} />
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          {(['Technical', 'HR', 'Aptitude & Reasoning'] as InterviewCategory[]).map((name) => {
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {(['Technical', 'HR', 'Aptitude & Reasoning', 'Programming'] as InterviewCategory[]).map((name) => {
             const total = questions.filter((item) => item.category === name).length;
             const done = questions.filter((item) =>
               item.category === name && reviewedIds.includes(item.id)
