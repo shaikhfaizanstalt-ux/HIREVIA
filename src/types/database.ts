@@ -18,6 +18,7 @@ export type DbApplicationStatus =
   | 'Shortlisted'
   | 'Interview Scheduled'
   | 'Selected'
+  | 'Accepted'
   | 'Rejected';
 export type DbAssessmentCategory = 'Aptitude' | 'Technical MCQ' | 'Programming';
 export type DbDifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
