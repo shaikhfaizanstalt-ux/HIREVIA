@@ -476,8 +476,8 @@ export interface Database {
           email: string;
           phone?: string;
           department: string;
-          graduation_year: number;
-          cgpa: number;
+          graduation_year?: number | null;
+          cgpa?: number | null;
           avatar_url?: string | null;
           headline?: string;
           bio?: string;
