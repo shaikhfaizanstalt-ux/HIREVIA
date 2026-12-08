@@ -11,6 +11,7 @@ const STATUS_ORDER: ApplicationStatus[] = [
   'Shortlisted',
   'Interview Scheduled',
   'Selected',
+  'Accepted',
   'Rejected',
 ];
 

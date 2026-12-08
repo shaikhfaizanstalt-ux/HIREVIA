@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { supabase } from '../../lib/supabase';
 import {
   BookOpen, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft,
   ChevronRight, Search,
@@ -40,28 +41,72 @@ function saveIds(key: string, ids: string[]) {
 }
 
 export const StudentInterviewPrep: React.FC = () => {
-  const { session } = useApp();
+  const { session, pushToast } = useApp();
   const userKey = session?.userId || 'anonymous';
   const reviewedStorageKey = `${REVIEWED_KEY}_${userKey}`;
   const bookmarkedStorageKey = `${BOOKMARKED_KEY}_${userKey}`;
 
+  const [questions, setQuestions] = useState(INTERVIEW_QUESTION_BANK);
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(true);
   const [category, setCategory] = useState<'All' | InterviewCategory>('All');
   const [difficulty, setDifficulty] = useState<'All' | InterviewDifficulty>('All');
   const [search, setSearch] = useState('');
   const [showBookmarkedOnly, setShowBookmarkedOnly] = useState(false);
-  const [currentId, setCurrentId] = useState(INTERVIEW_QUESTION_BANK[0]?.id || '');
+  const [currentId, setCurrentId] = useState(questions[0]?.id || '');
   const [answerVisible, setAnswerVisible] = useState(false);
   const [reviewedIds, setReviewedIds] = useState<string[]>(() => loadIds(reviewedStorageKey));
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadIds(bookmarkedStorageKey));
 
   useEffect(() => {
-    setReviewedIds(loadIds(reviewedStorageKey));
-    setBookmarkedIds(loadIds(bookmarkedStorageKey));
-  }, [reviewedStorageKey, bookmarkedStorageKey]);
+    let cancelled = false;
+    const loadInterviewData = async () => {
+      if (!session?.userId || session.role !== 'student') {
+        setSyncing(false);
+        return;
+      }
+      // Clear the previous account's in-memory state immediately when the
+      // authenticated user changes. React preserves component state across
+      // session changes, so relying on useState initializers can leak badges.
+      setStudentId(null);
+      setReviewedIds(loadIds(`${REVIEWED_KEY}_${session.userId}`));
+      setBookmarkedIds(loadIds(`${BOOKMARKED_KEY}_${session.userId}`));
+      setSyncing(true);
+      const { data: student, error: studentError } = await supabase
+        .from('students').select('id').eq('profile_id', session.userId).maybeSingle();
+      if (cancelled) return;
+      if (studentError || !student) {
+        pushToast('Could not load your student record for interview preparation.', 'error');
+        setSyncing(false);
+        return;
+      }
+      setStudentId(student.id);
+      const [questionResult, progressResult, bookmarkResult] = await Promise.all([
+        (supabase as any).from('interview_questions').select('id,title,category,difficulty,question,answer,explanation').eq('is_active', true).order('category').order('title'),
+        (supabase as any).from('student_interview_progress').select('question_id').eq('student_id', student.id),
+        (supabase as any).from('student_interview_bookmarks').select('question_id').eq('student_id', student.id),
+      ]);
+      if (cancelled) return;
+      if (questionResult.error) {
+        pushToast('Interview questions could not be loaded from the database: ' + questionResult.error.message, 'error');
+      } else if (questionResult.data?.length) {
+        setQuestions(questionResult.data);
+      }
+      if (progressResult.error || bookmarkResult.error) {
+        pushToast('Your interview progress could not be fully synchronized.', 'error');
+      } else {
+        setReviewedIds((progressResult.data || []).map((row: { question_id: string }) => row.question_id));
+        setBookmarkedIds((bookmarkResult.data || []).map((row: { question_id: string }) => row.question_id));
+      }
+      setSyncing(false);
+    };
+    void loadInterviewData();
+    return () => { cancelled = true; };
+  }, [session?.userId, session?.role]);
 
   const filteredQuestions = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return INTERVIEW_QUESTION_BANK.filter((item) =>
+    return questions.filter((item) =>
       (category === 'All' || item.category === category) &&
       (difficulty === 'All' || item.difficulty === difficulty) &&
       (!showBookmarkedOnly || bookmarkedIds.includes(item.id)) &&
@@ -73,9 +118,9 @@ export const StudentInterviewPrep: React.FC = () => {
   const matchedIndex = filteredQuestions.findIndex((item) => item.id === currentId);
   const currentIndex = matchedIndex >= 0 ? matchedIndex : 0;
   const currentQuestion = filteredQuestions[currentIndex];
-  const reviewedCount = INTERVIEW_QUESTION_BANK.filter((item) => reviewedIds.includes(item.id)).length;
-  const progress = INTERVIEW_QUESTION_BANK.length
-    ? Math.round((reviewedCount / INTERVIEW_QUESTION_BANK.length) * 100)
+  const reviewedCount = questions.filter((item) => reviewedIds.includes(item.id)).length;
+  const progress = questions.length
+    ? Math.round((reviewedCount / questions.length) * 100)
     : 0;
 
   useEffect(() => {
@@ -90,22 +135,36 @@ export const StudentInterviewPrep: React.FC = () => {
     setAnswerVisible(false);
   };
 
-  const toggleReviewed = () => {
+  const toggleReviewed = async () => {
     if (!currentQuestion) return;
     const next = reviewedIds.includes(currentQuestion.id)
       ? reviewedIds.filter((id) => id !== currentQuestion.id)
       : [...reviewedIds, currentQuestion.id];
     setReviewedIds(next);
     saveIds(reviewedStorageKey, next);
+    if (studentId) {
+      const query = supabase.from('student_interview_progress') as any;
+      const { error } = reviewedIds.includes(currentQuestion.id)
+        ? await query.delete().eq('student_id', studentId).eq('question_id', currentQuestion.id)
+        : await query.upsert({ student_id: studentId, question_id: currentQuestion.id, reviewed_at: new Date().toISOString() }, { onConflict: 'student_id,question_id' });
+      if (error) pushToast('Could not save interview progress: ' + error.message, 'error');
+    }
   };
 
-  const toggleBookmark = () => {
+  const toggleBookmark = async () => {
     if (!currentQuestion) return;
     const next = bookmarkedIds.includes(currentQuestion.id)
       ? bookmarkedIds.filter((id) => id !== currentQuestion.id)
       : [...bookmarkedIds, currentQuestion.id];
     setBookmarkedIds(next);
     saveIds(bookmarkedStorageKey, next);
+    if (studentId) {
+      const query = supabase.from('student_interview_bookmarks') as any;
+      const { error } = bookmarkedIds.includes(currentQuestion.id)
+        ? await query.delete().eq('student_id', studentId).eq('question_id', currentQuestion.id)
+        : await query.insert({ student_id: studentId, question_id: currentQuestion.id });
+      if (error) pushToast('Could not save bookmark: ' + error.message, 'error');
+    }
   };
 
   return (
@@ -122,12 +181,13 @@ export const StudentInterviewPrep: React.FC = () => {
         </p>
       </header>
 
+      {syncing && <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Syncing interview questions and your progress…</p>}
       <section className="rounded-xl border p-5 space-y-4" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">Your preparation progress</p>
             <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-              {reviewedCount} of {INTERVIEW_QUESTION_BANK.length} questions reviewed
+              {reviewedCount} of {questions.length} questions reviewed
             </p>
           </div>
           <p className="text-2xl font-bold tabular-nums">{progress}%</p>
@@ -137,8 +197,8 @@ export const StudentInterviewPrep: React.FC = () => {
         </div>
         <div className="grid grid-cols-3 gap-3">
           {(['Technical', 'HR', 'Aptitude & Reasoning'] as InterviewCategory[]).map((name) => {
-            const total = INTERVIEW_QUESTION_BANK.filter((item) => item.category === name).length;
-            const done = INTERVIEW_QUESTION_BANK.filter((item) =>
+            const total = questions.filter((item) => item.category === name).length;
+            const done = questions.filter((item) =>
               item.category === name && reviewedIds.includes(item.id)
             ).length;
             return (
@@ -152,7 +212,7 @@ export const StudentInterviewPrep: React.FC = () => {
         <div className="flex flex-wrap gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
           <span>{bookmarkedIds.length} bookmarked</span>
           <span aria-hidden="true">·</span>
-          <span>{INTERVIEW_QUESTION_BANK.length - reviewedCount} remaining</span>
+          <span>{questions.length - reviewedCount} remaining</span>
         </div>
       </section>
 
@@ -263,8 +323,7 @@ export const StudentInterviewPrep: React.FC = () => {
         )}
       </section>
       <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-        Review progress and bookmarks are saved separately for each signed-in student in this browser.
-        They are not yet synchronized to the student's account or across devices.
+        Review progress and bookmarks are saved to your HireVia student account and synchronized across devices.
       </p>
     </div>
   );
