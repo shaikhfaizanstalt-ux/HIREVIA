@@ -17,34 +17,9 @@ const CATEGORIES: Array<'All' | InterviewCategory> = [
 const DIFFICULTIES: Array<'All' | InterviewDifficulty> = [
   'All', 'Beginner', 'Intermediate', 'Advanced',
 ];
-const REVIEWED_KEY = 'hirevia_interview_prep_reviewed_v1';
-const BOOKMARKED_KEY = 'hirevia_interview_prep_bookmarked_v1';
-
-function loadIds(key: string): string[] {
-  try {
-    const value = localStorage.getItem(key);
-    const parsed: unknown = value ? JSON.parse(value) : [];
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveIds(key: string, ids: string[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(ids));
-  } catch {
-    // Browser storage may be disabled or full; the current session still works.
-  }
-}
 
 export const StudentInterviewPrep: React.FC = () => {
   const { session, pushToast } = useApp();
-  const userKey = session?.userId || 'anonymous';
-  const reviewedStorageKey = `${REVIEWED_KEY}_${userKey}`;
-  const bookmarkedStorageKey = `${BOOKMARKED_KEY}_${userKey}`;
 
   const [questions, setQuestions] = useState(INTERVIEW_QUESTION_BANK);
   const [studentId, setStudentId] = useState<string | null>(null);
@@ -55,8 +30,8 @@ export const StudentInterviewPrep: React.FC = () => {
   const [showBookmarkedOnly, setShowBookmarkedOnly] = useState(false);
   const [currentId, setCurrentId] = useState(questions[0]?.id || '');
   const [answerVisible, setAnswerVisible] = useState(false);
-  const [reviewedIds, setReviewedIds] = useState<string[]>(() => loadIds(reviewedStorageKey));
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadIds(bookmarkedStorageKey));
+  const [reviewedIds, setReviewedIds] = useState<string[]>([]);
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,8 +44,8 @@ export const StudentInterviewPrep: React.FC = () => {
       // authenticated user changes. React preserves component state across
       // session changes, so relying on useState initializers can leak badges.
       setStudentId(null);
-      setReviewedIds(loadIds(`${REVIEWED_KEY}_${session.userId}`));
-      setBookmarkedIds(loadIds(`${BOOKMARKED_KEY}_${session.userId}`));
+      setReviewedIds([]);
+      setBookmarkedIds([]);
       setSyncing(true);
       const { data: student, error: studentError } = await supabase
         .from('students').select('id').eq('profile_id', session.userId).maybeSingle();
@@ -141,13 +116,18 @@ export const StudentInterviewPrep: React.FC = () => {
       ? reviewedIds.filter((id) => id !== currentQuestion.id)
       : [...reviewedIds, currentQuestion.id];
     setReviewedIds(next);
-    saveIds(reviewedStorageKey, next);
     if (studentId) {
       const query = supabase.from('student_interview_progress') as any;
       const { error } = reviewedIds.includes(currentQuestion.id)
         ? await query.delete().eq('student_id', studentId).eq('question_id', currentQuestion.id)
         : await query.upsert({ student_id: studentId, question_id: currentQuestion.id, reviewed_at: new Date().toISOString() }, { onConflict: 'student_id,question_id' });
-      if (error) pushToast('Could not save interview progress: ' + error.message, 'error');
+      if (error) {
+        setReviewedIds(reviewedIds);
+        pushToast('Could not save interview progress: ' + error.message, 'error');
+      }
+    } else {
+      setReviewedIds(reviewedIds);
+      pushToast('Your student record is not ready. Interview progress was not saved.', 'error');
     }
   };
 
@@ -157,13 +137,18 @@ export const StudentInterviewPrep: React.FC = () => {
       ? bookmarkedIds.filter((id) => id !== currentQuestion.id)
       : [...bookmarkedIds, currentQuestion.id];
     setBookmarkedIds(next);
-    saveIds(bookmarkedStorageKey, next);
     if (studentId) {
       const query = supabase.from('student_interview_bookmarks') as any;
       const { error } = bookmarkedIds.includes(currentQuestion.id)
         ? await query.delete().eq('student_id', studentId).eq('question_id', currentQuestion.id)
         : await query.insert({ student_id: studentId, question_id: currentQuestion.id });
-      if (error) pushToast('Could not save bookmark: ' + error.message, 'error');
+      if (error) {
+        setBookmarkedIds(bookmarkedIds);
+        pushToast('Could not save bookmark: ' + error.message, 'error');
+      }
+    } else {
+      setBookmarkedIds(bookmarkedIds);
+      pushToast('Your student record is not ready. Bookmark was not saved.', 'error');
     }
   };
 
