@@ -6,7 +6,7 @@ import {
   ChevronRight, Search,
 } from 'lucide-react';
 import {
-  questions,
+  INTERVIEW_QUESTION_BANK,
   InterviewCategory,
   InterviewDifficulty,
 } from '../../data/interviewQuestionBank';
@@ -46,7 +46,7 @@ export const StudentInterviewPrep: React.FC = () => {
   const reviewedStorageKey = `${REVIEWED_KEY}_${userKey}`;
   const bookmarkedStorageKey = `${BOOKMARKED_KEY}_${userKey}`;
 
-  const [questions, setQuestions] = useState(questions);
+  const [questions, setQuestions] = useState(INTERVIEW_QUESTION_BANK);
   const [studentId, setStudentId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(true);
   const [category, setCategory] = useState<'All' | InterviewCategory>('All');
