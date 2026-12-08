@@ -1,4 +1,4 @@
-export type InterviewCategory = 'Technical' | 'HR' | 'Aptitude & Reasoning';
+export type InterviewCategory = 'Technical' | 'HR' | 'Aptitude & Reasoning' | 'Programming';
 export type InterviewDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
 
 export interface InterviewQuestion {
@@ -92,5 +92,108 @@ export const INTERVIEW_QUESTION_BANK: InterviewQuestion[] = [
     question: 'Riya is taller than Aman. Aman is taller than Dev. Who is the shortest?',
     answer: 'Dev is the shortest because Riya > Aman > Dev in height.',
     explanation: 'Translate each statement into an ordered relation, then combine the relations.'
+  },
+
+  {
+    id: 'tech-006', title: 'ACID Properties', category: 'Technical', difficulty: 'Beginner',
+    question: 'What do the ACID properties mean in a relational database transaction?',
+    answer: 'Atomicity means all transaction steps succeed or none do. Consistency means a committed transaction preserves database rules. Isolation means concurrent transactions behave as though they were suitably separated. Durability means committed changes survive failures.',
+    explanation: 'For a bank transfer, debit and credit should both happen or neither should happen; this illustrates atomicity.'
+  },
+  {
+    id: 'tech-007', title: 'Database Indexes', category: 'Technical', difficulty: 'Intermediate',
+    question: 'What is a database index, and what trade-offs does it introduce?',
+    answer: 'An index is an auxiliary data structure that helps the database locate rows without scanning the entire table. It can speed up suitable reads, filters, joins, and ordering, but consumes storage and adds work to inserts, updates, and deletes because the index must also be maintained.',
+    explanation: 'Indexes are most useful on columns frequently used in selective queries; more indexes are not automatically better.'
+  },
+  {
+    id: 'tech-008', title: 'Process vs Thread', category: 'Technical', difficulty: 'Advanced',
+    question: 'Explain the difference between a process and a thread.',
+    answer: 'A process is an executing program with its own virtual address space and operating-system resources. Threads are execution paths within a process; threads in the same process share its address space and resources while maintaining their own stacks and execution state. Communication between threads is usually cheaper, but shared state requires synchronization.',
+    explanation: 'A race condition can occur when threads access shared mutable data without suitable coordination.'
+  },
+  {
+    id: 'hr-006', title: 'Receiving Feedback', category: 'HR', difficulty: 'Intermediate',
+    question: 'Tell me about a time you received constructive feedback.',
+    answer: 'Choose a real example. Briefly explain the feedback, how you clarified what needed to change, the specific action you took, and the result. Show that you listened without becoming defensive and can describe what you learned.',
+    explanation: 'Use a genuine example; interviewers value reflection more than a claim that you never receive criticism.'
+  },
+  {
+    id: 'hr-007', title: 'Managing Conflict', category: 'HR', difficulty: 'Advanced',
+    question: 'How would you handle a disagreement with a teammate about an important technical decision?',
+    answer: 'First clarify the shared goal and each person’s concerns. Compare options against agreed criteria such as user impact, reliability, cost, and maintainability. Use evidence or a small experiment where possible, document the decision, and support the agreed direction. Escalate respectfully only when the risk or decision authority requires it.',
+    explanation: 'Demonstrate listening, evidence-based reasoning, and commitment to the team outcome.'
+  },
+  {
+    id: 'hr-008', title: 'Area for Improvement', category: 'HR', difficulty: 'Beginner',
+    question: 'What is one professional skill you are currently working to improve?',
+    answer: 'Choose a real, manageable development area that is not a core disqualifying requirement for the role. Explain what you noticed, the concrete steps you are taking, and how you measure improvement.',
+    explanation: 'Avoid disguised strengths such as “I work too hard”; give an honest example and show progress.'
+  },
+  {
+    id: 'apt-006', title: 'Weighted Average', category: 'Aptitude & Reasoning', difficulty: 'Beginner',
+    question: 'A student scores 70 in a test worth 40% and 80 in a test worth 60%. What is the weighted average?',
+    answer: 'Weighted average = (70 × 0.40) + (80 × 0.60) = 28 + 48 = 76.',
+    explanation: 'Convert each weight to a decimal, multiply by its value, and add the products.'
+  },
+  {
+    id: 'apt-007', title: 'Basic Probability', category: 'Aptitude & Reasoning', difficulty: 'Intermediate',
+    question: 'A fair six-sided die is rolled once. What is the probability of getting an even number greater than 2?',
+    answer: 'The possible outcomes are 1 through 6. The even outcomes greater than 2 are 4 and 6, so there are 2 favourable outcomes out of 6. Probability = 2/6 = 1/3.',
+    explanation: 'Probability = favourable outcomes ÷ total equally likely outcomes.'
+  },
+  {
+    id: 'apt-008', title: 'Relative Speed', category: 'Aptitude & Reasoning', difficulty: 'Advanced',
+    question: 'Two vehicles travel in opposite directions at 45 km/h and 55 km/h. What is their relative speed?',
+    answer: 'For motion in opposite directions, add the speeds: 45 + 55 = 100 km/h.',
+    explanation: 'For motion in the same direction, relative speed is the difference between the speeds.'
+  },
+  {
+    id: 'prog-001', title: 'Variables and Data Types', category: 'Programming', difficulty: 'Beginner',
+    question: 'What is a variable, and why do programming languages use data types?',
+    answer: 'A variable is a named reference to a value that a program can use and, in many languages, update. A data type defines the kind of value and the operations that are valid for it, such as integers for whole numbers, strings for text, and booleans for true/false values.',
+    explanation: 'Some languages check types mainly at compile time; others perform more checks at runtime.'
+  },
+  {
+    id: 'prog-002', title: 'Loops', category: 'Programming', difficulty: 'Beginner',
+    question: 'What is the purpose of a loop? Name two common loop structures.',
+    answer: 'A loop repeats a block of instructions while a condition holds or for each item in a collection. Common structures include a for loop, often used when iterating over a range or collection, and a while loop, which continues while its condition is true.',
+    explanation: 'Make sure a loop has a reachable termination condition to avoid unintended infinite loops.'
+  },
+  {
+    id: 'prog-003', title: 'Arrays', category: 'Programming', difficulty: 'Beginner',
+    question: 'What is an array, and how is an element commonly accessed?',
+    answer: 'An array stores an ordered sequence of elements, commonly of the same type in statically typed languages. An element is accessed by its index; many mainstream languages use zero-based indexing, so the first element is at index 0.',
+    explanation: 'Accessing an index outside the valid range can cause an error or undefined behavior depending on the language.'
+  },
+  {
+    id: 'prog-004', title: 'Palindrome Check', category: 'Programming', difficulty: 'Intermediate',
+    question: 'Describe an algorithm to check whether a string is a palindrome.',
+    answer: 'Normalize the string according to the problem rules (for example, case-fold and remove spaces if requested). Then compare characters from the left and right moving inward. If every pair matches, it is a palindrome; a mismatch means it is not. This two-pointer approach takes O(n) time and O(1) extra space when normalization is performed in place or not required.',
+    explanation: 'Clarify whether punctuation, spaces, and letter case should be ignored before implementing.'
+  },
+  {
+    id: 'prog-005', title: 'Binary Search', category: 'Programming', difficulty: 'Intermediate',
+    question: 'How does binary search work, and what condition must the input satisfy?',
+    answer: 'Binary search repeatedly compares the target with the middle element and discards the half that cannot contain the target. It requires the search range to be ordered according to the comparison being used. Its time complexity is O(log n).',
+    explanation: 'After each comparison, update the bounds so the middle element is not examined again; this ensures progress.'
+  },
+  {
+    id: 'prog-006', title: 'Big-O Complexity', category: 'Programming', difficulty: 'Advanced',
+    question: 'What does O(n log n) describe, and how does it compare with O(n²) for large inputs?',
+    answer: 'Big-O describes an asymptotic upper bound on how an algorithm’s resource use grows with input size, ignoring constant factors and lower-order terms. O(n log n) generally grows more slowly than O(n²), so algorithms with n log n growth tend to scale better for sufficiently large inputs, although constants and data characteristics still matter.',
+    explanation: 'For example, comparison-based merge sort has O(n log n) time, while a simple nested-loop comparison of all pairs is O(n²).'
+  },
+  {
+    id: 'prog-007', title: 'Recursion', category: 'Programming', difficulty: 'Intermediate',
+    question: 'What is recursion, and what two elements must a correct recursive solution include?',
+    answer: 'Recursion is a technique where a function solves a problem by calling itself on a smaller instance. A correct recursive solution needs a base case that stops recursion and a recursive step that makes progress toward that base case.',
+    explanation: 'Without a reachable base case or progress toward it, recursion may continue until a stack overflow or resource limit.'
+  },
+  {
+    id: 'prog-008', title: 'Detecting a Linked-List Cycle', category: 'Programming', difficulty: 'Advanced',
+    question: 'How can you detect whether a singly linked list contains a cycle using O(1) extra space?',
+    answer: 'Use Floyd’s tortoise-and-hare algorithm. Move a slow pointer one node at a time and a fast pointer two nodes at a time. If they meet, a cycle exists. If the fast pointer reaches null (or its next pointer is null), the list has no cycle. The algorithm uses O(1) extra space and O(n) time.',
+    explanation: 'The faster pointer gains one node per iteration relative to the slower pointer, so it eventually meets it inside a cycle.'
   },
 ];
