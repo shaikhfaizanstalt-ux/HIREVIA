@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { supabase } from '../../lib/supabase';
+import { listVerifiedColleges, type CollegeDirectoryEntry } from '../../services/collegeService';
 
 export const StudentProfile: React.FC = () => {
   const { activeStudent, updateStudentProfile, pushToast, session } = useApp();
@@ -33,6 +34,8 @@ export const StudentProfile: React.FC = () => {
   const [email, setEmail] = useState(activeStudent.email);
   const [phone, setPhone] = useState(activeStudent.phone);
   const [collegeName, setCollegeName] = useState(activeStudent.collegeName);
+  const [collegeId, setCollegeId] = useState(activeStudent.collegeId || '');
+  const [availableColleges, setAvailableColleges] = useState<CollegeDirectoryEntry[]>([]);
   const [department, setDepartment] = useState(activeStudent.department);
   const [graduationYear, setGraduationYear] = useState(String(activeStudent.graduationYear));
   const [cgpa, setCgpa] = useState(String(activeStudent.cgpa));
@@ -47,6 +50,16 @@ export const StudentProfile: React.FC = () => {
   const [resumeUpdatedAt, setResumeUpdatedAt] = useState(activeStudent.resumeUpdatedAt);
   const [resumeUploading, setResumeUploading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    void listVerifiedColleges().then((items) => {
+      if (active) setAvailableColleges(items);
+    }).catch((error: unknown) => {
+      if (active) pushToast('Could not load verified colleges: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+    });
+    return () => { active = false; };
+  }, []);
+
   // Supabase data arrives asynchronously after the route mounts. Keep the form
   // synchronized until the user starts editing, instead of leaving stale blanks.
   useEffect(() => {
@@ -55,6 +68,7 @@ export const StudentProfile: React.FC = () => {
     setEmail(activeStudent.email);
     setPhone(activeStudent.phone);
     setCollegeName(activeStudent.collegeName);
+    setCollegeId(activeStudent.collegeId || '');
     setDepartment(activeStudent.department);
     setGraduationYear(String(activeStudent.graduationYear || ''));
     setCgpa(String(activeStudent.cgpa || ''));
@@ -64,7 +78,7 @@ export const StudentProfile: React.FC = () => {
     setResumeUpdatedAt(activeStudent.resumeUpdatedAt);
   }, [
     activeStudent.id, activeStudent.name, activeStudent.email, activeStudent.phone,
-    activeStudent.collegeName, activeStudent.department, activeStudent.graduationYear,
+    activeStudent.collegeName, activeStudent.collegeId, activeStudent.department, activeStudent.graduationYear,
     activeStudent.cgpa, activeStudent.headline, activeStudent.bio,
     activeStudent.resumeFileName, activeStudent.resumeUpdatedAt, editing,
   ]);
@@ -88,7 +102,8 @@ export const StudentProfile: React.FC = () => {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      collegeName: collegeName.trim(),
+      collegeId,
+      collegeName: availableColleges.find((college) => college.id === collegeId)?.name || collegeName.trim(),
       department: department.trim(),
       graduationYear: parsedYear,
       cgpa: parsedCgpa,
@@ -351,8 +366,9 @@ export const StudentProfile: React.FC = () => {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full rounded-lg border px-3 py-2 text-sm outline-none opacity-70"
                   style={{
                     backgroundColor: 'var(--bg-secondary)',
                     borderColor: 'var(--border-color)',
@@ -378,16 +394,27 @@ export const StudentProfile: React.FC = () => {
                 <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
                   College
                 </label>
-                <input
-                  type="text"
-                  value={collegeName}
-                  onChange={(e) => setCollegeName(e.target.value)}
+                <select
+                  value={collegeId}
+                  onChange={(e) => {
+                    setCollegeId(e.target.value);
+                    setCollegeName(availableColleges.find((college) => college.id === e.target.value)?.name || '');
+                  }}
+                  aria-label="College or university"
                   className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
                   style={{
                     backgroundColor: 'var(--bg-secondary)',
                     borderColor: 'var(--border-color)',
                   }}
-                />
+                >
+                  <option value="">Select a verified college</option>
+                  {collegeId && !availableColleges.some((college) => college.id === collegeId) && (
+                    <option value={collegeId}>{collegeName || 'Current college affiliation'}</option>
+                  )}
+                  {availableColleges.map((college) => (
+                    <option key={college.id} value={college.id}>{college.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
