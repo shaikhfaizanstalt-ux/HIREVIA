@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Save } from 'lucide-react';
+
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
 import { supabase } from '../lib/supabase';
