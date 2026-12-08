@@ -77,7 +77,8 @@ The existing `:root` theme defines warm off-white surfaces, deep green primary a
 1. `src/index.css` — global keyboard focus and responsive/accessibility defaults.
 2. `src/components/DashboardLayout.tsx` — keyboard dismissal for overlays, accessible expanded/control relationships, viewport-safe dropdown widths, clearer sign-out wording, and a skip-to-main-content link.
 3. `src/pages/LandingPage.tsx` — Escape-to-close and explicit control relationships for the public mobile navigation.
-4. `docs/member-3-15-day-ui-ux-report.md` — this audit and completion report.
+4. `src/pages/owner/OwnerDashboard.tsx` — safe loading/error handling and clear refresh/action feedback for Project Owner account management.
+5. `docs/member-3-15-day-ui-ux-report.md` — this audit and completion report.
 
 Previously completed Member 3 interview-preparation work remains in:
 - `src/data/interviewQuestionBank.ts`
@@ -106,12 +107,18 @@ These files were not rewritten in this pass.
 
 ## Follow-up implementation added after the initial audit
 
-- Mobile workspace navigation and notification/account dropdowns now expose expanded state and control relationships to assistive technology.
+- Mobile workspace navigation and notification/account dropdowns expose expanded state and control relationships to assistive technology.
 - Escape closes the mobile navigation and open dropdowns.
+- The mobile workspace navigation now receives initial keyboard focus, traps Tab navigation while open, and returns focus to its trigger when closed.
 - Notification and account panels use viewport-constrained widths to reduce narrow-screen clipping.
 - Workspace pages include a keyboard-accessible skip link to the main content.
 - The account action is labelled “Sign out” rather than “Return to Public Site”.
-- The public landing-page mobile menu now closes on Escape and exposes its controlled panel relationship.
+- The public landing-page mobile menu closes on Escape and exposes its controlled panel relationship.
+- Project Owner account loading and administrator-change requests now handle thrown network errors, avoid state updates after unmount, expose loading feedback, and disable refresh while a request is active.
+
+## Current completion boundary
+
+The repository-side work and documentation are substantially advanced, but the assignment is not fully verified. The current branch has a failing Vercel status check whose cause is not exposed by the available GitHub status metadata. The CI workflow is configured to run `npm ci`, `npm run lint`, and `npm run build`; no run was returned for the latest UI commits, so those checks must not be described as passing. A successful CI run was found for an earlier Member 1/2 commit, not for the current UI changes.
 
 ## Remaining items requiring a real browser
 
@@ -122,6 +129,7 @@ These files were not rewritten in this pass.
 5. Run an automated WCAG contrast scan and screen-reader smoke test.
 6. Run `npm run lint` and `npm run build` in a project environment.
 7. Re-run the two-student Interview Prep progress isolation test; database-backed progress code exists, but account-switch behavior must be confirmed in the live browser.
+8. Capture genuine before/after screenshots after the browser checks; no screenshots are included because none were captured.
 
 ## Preservation statement
 
