@@ -10,6 +10,7 @@ const STATUS_OPTIONS: ApplicationStatus[] = [
   'Shortlisted',
   'Interview Scheduled',
   'Selected',
+  'Accepted',
   'Rejected',
 ];
 
