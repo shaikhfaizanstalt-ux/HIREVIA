@@ -58,6 +58,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
+  // Allow keyboard users to dismiss overlays and dropdowns consistently.
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (sidebarOpen) setSidebarOpen(false);
+      if (notifOpen) setNotifOpen(false);
+      if (userMenuOpen) setUserMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [sidebarOpen, notifOpen, userMenuOpen]);
+
   // Every role workspace requires a real Supabase session whose profile role matches the route.
   // This blocks local/demo role impersonation and direct URL access without authentication.
   useEffect(() => {
@@ -278,13 +290,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label={`${roleLabel} navigation`}>
           <div
             className="fixed inset-0 bg-black/50"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
           <aside
+            id="hirevia-mobile-navigation"
             className="relative w-72 max-w-[82vw] h-full flex flex-col border-r z-10"
             style={{
               backgroundColor: 'var(--bg-sidebar)',
@@ -328,6 +341,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
+              aria-controls="hirevia-mobile-navigation"
               className="lg:hidden p-2 rounded-lg border cursor-pointer"
               style={{
                 borderColor: 'var(--border-color)',
@@ -370,6 +385,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   setUserMenuOpen(false);
                 }}
                 aria-label="Toggle notifications"
+                aria-expanded={notifOpen}
+                aria-controls="hirevia-notifications-panel"
                 className="relative inline-flex items-center justify-center rounded-lg border p-2 transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-card)',
@@ -390,7 +407,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {notifOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border z-40 overflow-hidden"
+                  id="hirevia-notifications-panel"
+                  className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-2rem))] rounded-xl border z-40 overflow-hidden"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-color)',
@@ -461,6 +479,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   setUserMenuOpen((prev) => !prev);
                   setNotifOpen(false);
                 }}
+                aria-label="Toggle account menu"
+                aria-expanded={userMenuOpen}
+                aria-controls="hirevia-account-menu"
                 className="flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-card)',
@@ -493,7 +514,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {userMenuOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-64 rounded-xl border z-40 overflow-hidden"
+                  id="hirevia-account-menu"
+                  className="absolute right-0 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-xl border z-40 overflow-hidden"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-color)',
@@ -529,7 +551,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       style={{ color: 'var(--status-danger)' }}
                     >
                       <LogOut className="w-3.5 h-3.5" />
-                      <span>Return to Public Site</span>
+                      <span>Sign out</span>
                     </button>
                   </div>
                 </div>
