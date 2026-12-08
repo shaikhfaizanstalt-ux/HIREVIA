@@ -35,6 +35,8 @@ import {
 import { supabase } from '../lib/supabase';
 import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
 import { updateOwnStudentProfile } from '../services/studentService';
+import { updateOwnCompanyProfile } from '../services/companyService';
+import { createCollegePlacementDrive } from '../services/collegeService';
 import { createRecruiterJob, updateRecruiterJob, closeRecruiterJob } from '../services/jobService';
 import { createStudentApplication, updateApplicationRecord, withdrawStudentApplication } from '../services/applicationService';
 import { submitStudentAssessment, setAssessmentVisibility, publishAssessment } from '../services/assessmentService';
@@ -907,14 +909,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (patch.website !== undefined) dbPatch.website = patch.website;
       if (patch.size !== undefined) dbPatch.size = patch.size;
       if (patch.description !== undefined) dbPatch.description = patch.description;
-      const { data, error } = await supabase
-        .from('companies')
-        .update(dbPatch)
-        .eq('profile_id', session.userId)
-        .select('id')
-        .maybeSingle();
-      if (error || !data) {
-        pushToast('Could not save company profile: ' + (error?.message || 'Permission denied or company not found.'), 'error');
+      try {
+        await updateOwnCompanyProfile(session.userId, dbPatch);
+      } catch (error) {
+        pushToast('Could not save company profile: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
       setLiveCompany((current) => current ? { ...current, ...patch } : current);
@@ -1430,18 +1428,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only the signed-in college can create its placement drives.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('placement_drives').insert({
-        college_id: liveCollege.id,
-        title: drive.title,
-        drive_date: drive.driveDate,
-        company_ids: drive.companyIds,
-        eligible_departments: drive.eligibleDepartments,
-        min_cgpa: drive.minCgpa,
-        status: drive.status,
-        description: drive.description,
-      }).select('*').single();
-      if (error || !data) {
-        pushToast('Placement drive was not saved: ' + (error?.message || 'No record returned.'), 'error');
+      let data;
+      try {
+        data = await createCollegePlacementDrive({
+          college_id: liveCollege.id,
+          title: drive.title,
+          drive_date: drive.driveDate,
+          company_ids: drive.companyIds,
+          eligible_departments: drive.eligibleDepartments,
+          min_cgpa: drive.minCgpa,
+          status: drive.status,
+          description: drive.description,
+        });
+      } catch (error) {
+        pushToast('Placement drive was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
       }
       const created: PlacementDrive = {
@@ -1588,7 +1588,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pushToast('Company verification failed: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
     }
   };
-  const toggleCollegeVerif  const toggleCollegeVerified = async (collegeId: string) => {
+  const toggleCollegeVerified = async (collegeId: string) => {
     if (session?.role !== 'admin') { pushToast('Only an authenticated platform admin can verify colleges.', 'error'); return; }
     const college = state.colleges.find((item) => item.id === collegeId);
     if (!college) return;
