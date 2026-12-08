@@ -75,7 +75,8 @@ The existing `:root` theme defines warm off-white surfaces, deep green primary a
 ## Files modified in this pass
 
 1. `src/index.css` — global keyboard focus and responsive/accessibility defaults.
-2. `docs/member-3-15-day-ui-ux-report.md` — this audit and completion report.
+2. `src/components/DashboardLayout.tsx` — keyboard dismissal for overlays, accessible expanded/control relationships, viewport-safe dropdown widths, clearer sign-out wording, and a skip-to-main-content link.
+3. `docs/member-3-15-day-ui-ux-report.md` — this audit and completion report.
 
 Previously completed Member 3 interview-preparation work remains in:
 - `src/data/interviewQuestionBank.ts`
@@ -102,6 +103,14 @@ These files were not rewritten in this pass.
 | Auth, routing, Supabase workflows | Preserved, not end-to-end retested | No auth, route, context, database, or migration files were changed in this pass. |
 | Before/after screenshots | Not available | No browser screenshot capture was performed; no screenshots are claimed. |
 
+## Follow-up implementation added after the initial audit
+
+- Mobile workspace navigation and notification/account dropdowns now expose expanded state and control relationships to assistive technology.
+- Escape closes the mobile navigation and open dropdowns.
+- Notification and account panels use viewport-constrained widths to reduce narrow-screen clipping.
+- Workspace pages include a keyboard-accessible skip link to the main content.
+- The account action is labelled “Sign out” rather than “Return to Public Site”.
+
 ## Remaining items requiring a real browser
 
 1. Open the live site and inspect landing, login, registration, student, recruiter, college, admin, and owner workspaces at approximately 375px, 768px, and 1440px widths.
@@ -114,4 +123,4 @@ These files were not rewritten in this pass.
 
 ## Preservation statement
 
-This pass changed only global presentation CSS and added documentation. It did not change authentication, routes, role permissions, Supabase queries, database schema, assessment submission logic, recruiter/college/admin workflows, or project-owner governance. Those existing features were preserved by limiting the code change to `src/index.css`.
+This pass changed global presentation CSS, shared workspace navigation/accessibility markup, and documentation. It did not change authentication, route definitions, role permissions, Supabase queries, database schema, assessment submission logic, recruiter/college/admin business workflows, or project-owner governance. The shared layout changes are limited to navigation semantics, keyboard dismissal, viewport-safe dropdown sizing, and a skip link. These changes have been committed to `main`; they still require browser verification. The GitHub CI run associated with the prior documentation commit succeeded, while the Vercel status check on the latest reviewed commit reported failure. The deployment failure has not been diagnosed from the available GitHub status metadata.
