@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Globe, MapPin, Save } from 'lucide-react';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { useApp } from '../../context/AppContext';
@@ -12,8 +12,18 @@ export const RecruiterCompanyProfile: React.FC = () => {
   const [website, setWebsite] = useState(activeCompany.website);
   const [size, setSize] = useState(activeCompany.size);
   const [description, setDescription] = useState(activeCompany.description);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    setName(activeCompany.name);
+    setIndustry(activeCompany.industry);
+    setLocation(activeCompany.location);
+    setWebsite(activeCompany.website);
+    setSize(activeCompany.size);
+    setDescription(activeCompany.description);
+  }, [activeCompany.id, activeCompany.name, activeCompany.industry, activeCompany.location, activeCompany.website, activeCompany.size, activeCompany.description]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !industry.trim()) {
       pushToast('Company name and industry are required.', 'error');
@@ -26,7 +36,8 @@ export const RecruiterCompanyProfile: React.FC = () => {
       .join('')
       .slice(0, 2)
       .toUpperCase();
-    updateCompanyProfile(activeCompany.id, {
+    setIsSaving(true);
+    await updateCompanyProfile(activeCompany.id, {
       name: name.trim(),
       initials,
       industry: industry.trim(),
@@ -35,6 +46,7 @@ export const RecruiterCompanyProfile: React.FC = () => {
       size: size.trim(),
       description: description.trim(),
     });
+    setIsSaving(false);
   };
 
   return (
@@ -195,14 +207,15 @@ export const RecruiterCompanyProfile: React.FC = () => {
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold cursor-pointer"
+          disabled={isSaving}
+          className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
           style={{
             backgroundColor: 'var(--accent-primary)',
             color: 'var(--accent-contrast)',
           }}
         >
           <Save className="w-4 h-4" />
-          <span>Save Company Profile</span>
+          <span>{isSaving ? 'Saving…' : 'Save Company Profile'}</span>
         </button>
       </form>
     </div>
