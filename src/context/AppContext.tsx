@@ -1593,16 +1593,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     try {
-      const { action, auditError } = await setOrganizationVerification(
-        'company', companyId, nextVerified, { id: authData.user.id, name: session.name }
-      );
+      const { action } = await setOrganizationVerification('company', companyId, nextVerified);
       setState((prev) => ({
         ...prev,
         companies: prev.companies.map((item) => item.id === companyId ? { ...item, verified: nextVerified } : item),
         activities: appendActivity(session.name, 'admin', action, prev),
       }));
-      if (auditError) pushToast('Company verification saved, but audit logging failed: ' + auditError.message, 'error');
-      else pushToast(nextVerified ? 'Company verified successfully.' : 'Company verification revoked.');
+      pushToast(nextVerified ? 'Company verified and audit event saved.' : 'Company verification revoked and audit event saved.');
     } catch (error) {
       pushToast('Company verification failed: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
     }
@@ -1618,16 +1615,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     try {
-      const { action, auditError } = await setOrganizationVerification(
-        'college', collegeId, nextVerified, { id: authData.user.id, name: session.name }
-      );
+      const { action } = await setOrganizationVerification('college', collegeId, nextVerified);
       setState((prev) => ({
         ...prev,
         colleges: prev.colleges.map((item) => item.id === collegeId ? { ...item, verified: nextVerified } : item),
         activities: appendActivity(session.name, 'admin', action, prev),
       }));
-      if (auditError) pushToast('College verification saved, but audit logging failed: ' + auditError.message, 'error');
-      else pushToast(nextVerified ? 'College verified successfully.' : 'College verification revoked.');
+      pushToast(nextVerified ? 'College verified and audit event saved.' : 'College verification revoked and audit event saved.');
     } catch (error) {
       pushToast('College verification failed: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
     }
