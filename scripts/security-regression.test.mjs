@@ -73,3 +73,38 @@ test('auth signup provisioning rejects duplicate ownership and creates recruiter
   assert.match(sql, /this institution is already linked to another college account/);
   assert.match(sql, /revoke all on function public\.handle_new_user\(\) from public, anon, authenticated/);
 });
+
+
+test('recruiter memberships grant scoped company, job, application, and drive access', async () => {
+  const sql = await migration('20261209130000_enable_recruiter_company_memberships.sql');
+  assert.match(sql, /create or replace function public\.is_company_member/);
+  assert.match(sql, /cm\.profile_id = auth\.uid\(\)/);
+  assert.match(sql, /cm\.membership_role in \('owner', 'recruiter'\)/);
+  assert.match(sql, /p\.role = 'recruiter'/);
+  assert.match(sql, /p\.account_status = 'active'/);
+  assert.match(sql, /c\.account_status = 'active'/);
+  assert.match(sql, /public\.is_company_member\(j\.company_id\)/);
+  assert.match(sql, /join public\.company_memberships cm on cm\.company_id = j\.company_id/);
+  assert.match(sql, /create policy companies_select_authenticated/);
+  assert.match(sql, /create policy jobs_insert_recruiter_or_admin/);
+  assert.match(sql, /create policy jobs_update_recruiter_or_admin/);
+  assert.match(sql, /create policy applications_update_recruiter_or_admin/);
+  assert.match(sql, /create policy placement_drives_select_scoped/);
+  assert.match(sql, /s\.account_status = 'active'/);
+});
+
+test('company profile edits target the company row loaded through recruiter membership', async () => {
+  const service = await readFile(new URL('../src/services/companyService.ts', import.meta.url), 'utf8');
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.match(service, /updateOwnCompanyProfile\(companyId: string/);
+  assert.match(service, /\.eq\('id', companyId\)/);
+  assert.match(context, /updateOwnCompanyProfile\(liveCompany\.id, dbPatch\)/);
+});
+
+
+test('recruiter members can read pending and approved jobs for their own company', async () => {
+  const sql = await migration('20261209131000_allow_recruiter_members_to_read_company_jobs.sql');
+  assert.match(sql, /create policy jobs_select_scoped/);
+  assert.match(sql, /public\.is_company_member\(company_id\)/);
+  assert.match(sql, /approval_status = 'approved' and is_active = true/);
+});
