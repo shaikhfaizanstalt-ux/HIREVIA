@@ -1099,6 +1099,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast(message, 'error');
         return { ok: false, message };
       }
+      if ((liveStudent.cgpa ?? 0) < job.minCgpa) {
+        const message = `Your CGPA (${liveStudent.cgpa ?? 'not provided'}) does not meet this job's minimum requirement of ${job.minCgpa}.`;
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
 
       let data;
       try {
