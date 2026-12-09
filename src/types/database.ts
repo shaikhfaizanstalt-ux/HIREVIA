@@ -6,6 +6,28 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+export type DbUserRole = 'student' | 'recruiter' | 'college' | 'admin';
+export type DbAccountStatus = 'Active' | 'Suspended';
+export type DbPlacementStatus = 'Preparing' | 'Interviewing' | 'Placed';
+export type DbJobType = 'Full-Time' | 'Internship';
+export type DbWorkMode = 'Remote' | 'Hybrid' | 'On-site';
+export type DbJobApprovalStatus = 'Approved' | 'Pending' | 'Rejected';
+export type DbApplicationStatus =
+  | 'Applied'
+  | 'Under Review'
+  | 'Shortlisted'
+  | 'Interview Scheduled'
+  | 'Selected'
+  | 'Accepted'
+  | 'Rejected';
+export type DbAssessmentCategory = 'Aptitude' | 'Technical MCQ' | 'Programming';
+export type DbDifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+export type DbDriveStatus = 'Upcoming' | 'Active' | 'Completed';
+export type DbNotificationCategory = 'application' | 'assessment' | 'drive' | 'admin';
+export type DbReportTargetType = 'Job Posting' | 'Recruiter Profile' | 'Student Profile';
+export type DbReportStatus = 'Open' | 'Resolved' | 'Dismissed';
+export type DbCompanyMembershipRole = 'owner' | 'recruiter';
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
