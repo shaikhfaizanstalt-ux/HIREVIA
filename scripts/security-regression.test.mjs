@@ -100,3 +100,11 @@ test('company profile edits target the company row loaded through recruiter memb
   assert.match(service, /\.eq\('id', companyId\)/);
   assert.match(context, /updateOwnCompanyProfile\(liveCompany\.id, dbPatch\)/);
 });
+
+
+test('recruiter members can read pending and approved jobs for their own company', async () => {
+  const sql = await migration('20261209131000_allow_recruiter_members_to_read_company_jobs.sql');
+  assert.match(sql, /create policy jobs_select_scoped/);
+  assert.match(sql, /public\.is_company_member\(company_id\)/);
+  assert.match(sql, /approval_status = 'approved' and is_active = true/);
+});
