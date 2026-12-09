@@ -45,3 +45,18 @@ test('placement-drive notification SECURITY DEFINER function has a pinned path a
   assert.match(sql, /alter function public\.notify_new_placement_drive\(\) set search_path = pg_catalog, public, pg_temp/);
   assert.match(sql, /revoke all on function public\.notify_new_placement_drive\(\) from public, anon, authenticated/);
 });
+
+
+test('assessment read RPCs require an active student or active admin and active student review ownership', async () => {
+  const sql = await migration('20261209110000_harden_assessment_read_access.sql');
+  assert.match(sql, /create or replace function public\.get_assessment_questions/);
+  assert.match(sql, /p\.role = 'student'/);
+  assert.match(sql, /p\.account_status = 'active'/);
+  assert.match(sql, /s\.account_status = 'active'/);
+  assert.match(sql, /public\.is_admin\(\)/);
+  assert.match(sql, /create or replace function public\.get_assessment_attempt_review/);
+  assert.match(sql, /join public\.assessment_attempts aa on aa\.student_id = s\.id/);
+  assert.match(sql, /aa\.assessment_id = p_assessment_id/);
+  assert.match(sql, /revoke all on function public\.get_assessment_questions\(uuid\) from public, anon/);
+  assert.match(sql, /revoke all on function public\.get_assessment_attempt_review\(uuid\) from public, anon/);
+});
