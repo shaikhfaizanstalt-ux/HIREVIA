@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const migration = async (name) =>
+  (await readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8'))
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+test('new applications are checked against the job CGPA and publication rules', async () => {
+  const sql = await migration('20261209043000_enforce_job_minimum_cgpa_on_application.sql');
+  assert.match(sql, /create policy applications_insert_student_only/);
+  assert.match(sql, /to authenticated with check/);
+  assert.match(sql, /is_student_owner\(student_id\)/);
+  assert.match(sql, /coalesce\(s\.cgpa, 0\) >= coalesce\(j\.min_cgpa, 0\)/);
+  assert.match(sql, /j\.approval_status = 'approved'/);
+  assert.match(sql, /j\.is_active = true/);
+  assert.match(sql, /j\.deadline >= current_date/);
+});
+
+test('job approval audit is written by an atomic trigger, not a client follow-up', async () => {
+  const sql = await migration('20261209050000_audit_job_approval_decisions_atomically.sql');
+  assert.match(sql, /security definer set search_path = pg_catalog, public, auth, pg_temp/);
+  assert.match(sql, /after update of approval_status on public\.jobs/);
+  assert.match(sql, /insert into public\.platform_activities/);
+  assert.match(sql, /revoke all on function public\.audit_job_approval_change\(\) from public, anon, authenticated/);
+});
+
+test('organization verification is audited and assessment publishing is admin-only and atomic', async () => {
+  const sql = await migration('20261209050000_atomic_governance_and_assessment_publish.sql');
+  assert.match(sql, /security definer set search_path = pg_catalog, public, auth, pg_temp/);
+  assert.match(sql, /after update of verified on public\.companies/);
+  assert.match(sql, /after update of verified on public\.colleges/);
+  assert.match(sql, /insert into public\.platform_activities/);
+  assert.match(sql, /if auth\.uid\(\) is null or not public\.is_admin\(\)/);
+  assert.match(sql, /at least one assessment question is required/);
+  assert.match(sql, /insert into public\.assessments/);
+  assert.match(sql, /insert into public\.assessment_questions/);
+  assert.match(sql, /revoke all on function public\.publish_assessment_with_questions\(jsonb, jsonb\) from public, anon/);
+  assert.match(sql, /grant execute on function public\.publish_assessment_with_questions\(jsonb, jsonb\) to authenticated/);
+});
+
+test('placement-drive notification SECURITY DEFINER function has a pinned path and no direct client execute grant', async () => {
+  const sql = await migration('20261209102000_harden_placement_drive_notification_search_path.sql');
+  assert.match(sql, /alter function public\.notify_new_placement_drive\(\) set search_path = pg_catalog, public, pg_temp/);
+  assert.match(sql, /revoke all on function public\.notify_new_placement_drive\(\) from public, anon, authenticated/);
+});
