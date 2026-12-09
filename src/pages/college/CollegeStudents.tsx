@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, Search, X } from 'lucide-react';
+import { Edit3, Eye, Save, Search, X } from 'lucide-react';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { useApp } from '../../context/AppContext';
 import { StudentRecord } from '../../types';
@@ -9,6 +9,8 @@ export const CollegeStudents: React.FC = () => {
     students,
     toggleStudentEligibility,
     updateStudentPlacementStatus,
+    updateStudentAcademicRecord,
+    pushToast,
   } = useApp();
 
   const [query, setQuery] = useState('');
@@ -16,6 +18,47 @@ export const CollegeStudents: React.FC = () => {
   const [yearFilter, setYearFilter] = useState('All');
   const [eligFilter, setEligFilter] = useState<'All' | 'Eligible' | 'Not Eligible'>('All');
   const [selectedStudent, setSelectedStudent] = useState<StudentRecord | null>(null);
+  const [editingAcademic, setEditingAcademic] = useState(false);
+  const [departmentDraft, setDepartmentDraft] = useState('');
+  const [graduationYearDraft, setGraduationYearDraft] = useState('');
+  const [cgpaDraft, setCgpaDraft] = useState('');
+
+  const openStudentProfile = (student: StudentRecord) => {
+    setSelectedStudent(student);
+    setEditingAcademic(false);
+    setDepartmentDraft(student.department);
+    setGraduationYearDraft(String(student.graduationYear || ''));
+    setCgpaDraft(String(student.cgpa));
+  };
+
+  const saveAcademicRecord = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedStudent) return;
+    const cgpa = Number(cgpaDraft);
+    const graduationYear = Number(graduationYearDraft);
+    if (!cgpaDraft.trim() || !Number.isFinite(cgpa) || cgpa < 0 || cgpa > 10) {
+      pushToast('Enter a valid CGPA between 0 and 10.', 'error');
+      return;
+    }
+    if (!Number.isInteger(graduationYear) || graduationYear < 2000 || graduationYear > 2100) {
+      pushToast('Enter a valid graduation year between 2000 and 2100.', 'error');
+      return;
+    }
+    const department = departmentDraft.trim();
+    if (!department) {
+      pushToast('Department cannot be empty.', 'error');
+      return;
+    }
+    const saved = await updateStudentAcademicRecord(selectedStudent.id, {
+      department,
+      graduationYear,
+      cgpa,
+    });
+    if (saved) {
+      setSelectedStudent({ ...selectedStudent, department, graduationYear, cgpa });
+      setEditingAcademic(false);
+    }
+  };
 
   const departments = Array.from(new Set(students.map((s) => s.department)));
   const years = Array.from(new Set(students.map((s) => String(s.graduationYear)))).sort();
@@ -202,7 +245,7 @@ export const CollegeStudents: React.FC = () => {
                   <td className="py-3.5 px-4 text-right">
                     <button
                       type="button"
-                      onClick={() => setSelectedStudent(s)}
+                      onClick={() => openStudentProfile(s)}
                       className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',
@@ -232,41 +275,111 @@ export const CollegeStudents: React.FC = () => {
             }}
           >
             <div
-              className="flex items-start justify-between pb-3 border-b"
+              className="flex items-start justify-between pb-3 border-b gap-3"
               style={{ borderColor: 'var(--border-color)' }}
             >
               <div>
                 <h2 className="text-lg font-bold">{selectedStudent.name}</h2>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  {selectedStudent.department} · Batch {selectedStudent.graduationYear} · CGPA{' '}
-                  {selectedStudent.cgpa}
+                  {selectedStudent.department} · Batch {selectedStudent.graduationYear || 'Not set'} · CGPA{' '}
+                  {selectedStudent.cgpa.toFixed(2)}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedStudent(null)}
-                aria-label="Close student profile"
-                className="p-1.5 rounded-lg border cursor-pointer"
-                style={{ borderColor: 'var(--border-color)' }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDepartmentDraft(selectedStudent.department);
+                    setGraduationYearDraft(String(selectedStudent.graduationYear || ''));
+                    setCgpaDraft(String(selectedStudent.cgpa));
+                    setEditingAcademic((current) => !current);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  {editingAcademic ? 'Cancel edit' : 'Edit academic record'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setSelectedStudent(null); setEditingAcademic(false); }}
+                  aria-label="Close student profile"
+                  className="p-1.5 rounded-lg border cursor-pointer"
+                  style={{ borderColor: 'var(--border-color)' }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <p className="text-sm">{selectedStudent.bio}</p>
-            <div className="text-xs space-y-2">
-              <p>
-                <span style={{ color: 'var(--text-secondary)' }}>Email: </span>
-                {selectedStudent.email}
-              </p>
-              <p>
-                <span style={{ color: 'var(--text-secondary)' }}>Technical Skills: </span>
-                {selectedStudent.technicalSkills.join(' · ')}
-              </p>
-              <p>
-                <span style={{ color: 'var(--text-secondary)' }}>Resume File: </span>
-                {selectedStudent.resumeFileName}
-              </p>
-            </div>
+            {editingAcademic ? (
+              <form onSubmit={saveAcademicRecord} className="space-y-3">
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Verified academic details affect CGPA and placement eligibility. Save only values confirmed by your institution.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="text-xs space-y-1">
+                    <span className="block font-medium">Department</span>
+                    <input
+                      value={departmentDraft}
+                      onChange={(event) => setDepartmentDraft(event.target.value)}
+                      className="w-full rounded-lg border px-3 py-2 text-sm"
+                      style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
+                    />
+                  </label>
+                  <label className="text-xs space-y-1">
+                    <span className="block font-medium">Graduation year</span>
+                    <input
+                      type="number"
+                      min="2000"
+                      max="2100"
+                      value={graduationYearDraft}
+                      onChange={(event) => setGraduationYearDraft(event.target.value)}
+                      className="w-full rounded-lg border px-3 py-2 text-sm"
+                      style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
+                    />
+                  </label>
+                  <label className="text-xs space-y-1">
+                    <span className="block font-medium">CGPA (out of 10)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10"
+                      step="0.01"
+                      value={cgpaDraft}
+                      onChange={(event) => setCgpaDraft(event.target.value)}
+                      className="w-full rounded-lg border px-3 py-2 text-sm"
+                      style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
+                    />
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
+                  style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  Save verified record
+                </button>
+              </form>
+            ) : (
+              <>
+                <p className="text-sm">{selectedStudent.bio}</p>
+                <div className="text-xs space-y-2">
+                  <p>
+                    <span style={{ color: 'var(--text-secondary)' }}>Email: </span>
+                    {selectedStudent.email}
+                  </p>
+                  <p>
+                    <span style={{ color: 'var(--text-secondary)' }}>Technical Skills: </span>
+                    {selectedStudent.technicalSkills.join(' · ')}
+                  </p>
+                  <p>
+                    <span style={{ color: 'var(--text-secondary)' }}>Resume File: </span>
+                    {selectedStudent.resumeFileName}
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

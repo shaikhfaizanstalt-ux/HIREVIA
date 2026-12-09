@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { supabase } from '../../lib/supabase';
 import { FileText, Search, X } from 'lucide-react';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { useApp } from '../../context/AppContext';
@@ -10,11 +11,12 @@ const STATUS_OPTIONS: ApplicationStatus[] = [
   'Shortlisted',
   'Interview Scheduled',
   'Selected',
+  'Accepted',
   'Rejected',
 ];
 
 export const RecruiterApplicants: React.FC = () => {
-  const { activeCompany, jobs, applications, students, updateApplicationStatus } = useApp();
+  const { activeCompany, jobs, applications, students, updateApplicationStatus, session, pushToast } = useApp();
 
   const companyJobs = jobs.filter((j) => j.companyId === activeCompany.id);
   const companyJobIds = new Set(companyJobs.map((j) => j.id));
@@ -24,6 +26,31 @@ export const RecruiterApplicants: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'All' | ApplicationStatus>('All');
   const [query, setQuery] = useState('');
   const [resumeStudent, setResumeStudent] = useState<StudentRecord | null>(null);
+  const [resumePreviewUrl, setResumePreviewUrl] = useState('');
+  const [resumeLoadingStudentId, setResumeLoadingStudentId] = useState<string | null>(null);
+
+  const handleViewResume = async (student: StudentRecord) => {
+    if (!session || session.role !== 'recruiter') {
+      pushToast('Sign in with a recruiter account to view applicant resumes.', 'error');
+      return;
+    }
+    const path = student.resumeFileName;
+    if (!path || !student.profileId || !path.startsWith(student.profileId + '/')) {
+      pushToast('This applicant has not uploaded a PDF resume yet.', 'info');
+      return;
+    }
+    setResumeLoadingStudentId(student.id);
+    try {
+      const { data, error } = await supabase.storage.from('student-resumes').createSignedUrl(path, 300);
+      if (error || !data?.signedUrl) throw error || new Error('Secure resume preview is unavailable.');
+      setResumeStudent(student);
+      setResumePreviewUrl(data.signedUrl);
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : 'Could not open this resume.', 'error');
+    } finally {
+      setResumeLoadingStudentId(null);
+    }
+  };
 
   const filtered = companyApps.filter((app) => {
     const student = students.find((s) => s.id === app.studentId);
@@ -175,15 +202,16 @@ export const RecruiterApplicants: React.FC = () => {
                         <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => setResumeStudent(student)}
-                            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+                            onClick={() => void handleViewResume(student)}
+                            disabled={resumeLoadingStudentId === student.id || !student.resumeFileName}
+                            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-50"
                             style={{
                               backgroundColor: 'var(--bg-secondary)',
                               borderColor: 'var(--border-color)',
                             }}
                           >
                             <FileText className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
-                            <span>Resume</span>
+                            <span>{resumeLoadingStudentId === student.id ? 'Opening…' : student.resumeFileName ? 'Resume' : 'No resume'}</span>
                           </button>
 
                           <select
@@ -240,7 +268,7 @@ export const RecruiterApplicants: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setResumeStudent(null)}
+                onClick={() => { setResumeStudent(null); setResumePreviewUrl(''); }}
                 aria-label="Close resume modal"
                 className="p-1.5 rounded-lg border cursor-pointer"
                 style={{ borderColor: 'var(--border-color)' }}
@@ -249,41 +277,24 @@ export const RecruiterApplicants: React.FC = () => {
               </button>
             </div>
 
-            <div
-              className="rounded-lg border p-5 space-y-4 text-xs leading-relaxed"
-              style={{
-                backgroundColor: 'var(--bg-secondary)',
-                borderColor: 'var(--border-color)',
-              }}
-            >
-              <div>
-                <p className="text-sm font-bold">{resumeStudent.headline}</p>
-                <p style={{ color: 'var(--text-secondary)' }}>
-                  {resumeStudent.email} · {resumeStudent.phone} · CGPA {resumeStudent.cgpa} / 10.0
-                </p>
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <a
+                  href={resumePreviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold hover:underline"
+                  style={{ color: 'var(--accent-primary)' }}
+                >
+                  Open / download PDF
+                </a>
               </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">Summary</p>
-                <p>{resumeStudent.bio}</p>
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">Education</p>
-                {resumeStudent.education.map((e, i) => (
-                  <p key={i}>
-                    <strong>{e.degree}</strong> — {e.institution} ({e.yearRange}) · {e.gpa}
-                  </p>
-                ))}
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">
-                  Technical Skills
-                </p>
-                <p>{resumeStudent.technicalSkills.join(' · ')}</p>
-              </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-[11px] mb-1">Soft Skills</p>
-                <p>{resumeStudent.softSkills.join(' · ')}</p>
-              </div>
+              <iframe
+                src={resumePreviewUrl}
+                title={resumeStudent.name + ' resume'}
+                className="w-full h-[65vh] rounded-lg border"
+                style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}
+              />
             </div>
           </div>
         </div>

@@ -16,10 +16,11 @@ export const CollegeDrives: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [driveDate, setDriveDate] = useState('2027-01-24');
+  const [driveDate, setDriveDate] = useState(() => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
   const [minCgpa, setMinCgpa] = useState('7.5');
-  const [selectedCompanies, setSelectedCompanies] = useState<string[]>(['comp-1', 'comp-3']);
-  const [selectedDepts, setSelectedDepts] = useState<string[]>(['Computer Science', 'Information Technology']);
+  const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
+  const [selectedDepts, setSelectedDepts] = useState<string[]>([]);
+  const [isCreating, setIsCreating] = useState(false);
   const [description, setDescription] = useState('');
 
   const toggleCompany = (id: string) => {
@@ -34,13 +35,14 @@ export const CollegeDrives: React.FC = () => {
     );
   };
 
-  const handleCreateDrive = (e: React.FormEvent) => {
+  const handleCreateDrive = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || selectedCompanies.length === 0 || selectedDepts.length === 0) {
       pushToast('Enter a drive title and select at least one company and department.', 'error');
       return;
     }
-    createPlacementDrive({
+    setIsCreating(true);
+    const saved = await createPlacementDrive({
       collegeId: activeCollege.id,
       title: title.trim(),
       driveDate,
@@ -50,9 +52,13 @@ export const CollegeDrives: React.FC = () => {
       status: 'Upcoming',
       description: description.trim() || 'Campus recruitment drive organized via Hirevia.',
     });
+    setIsCreating(false);
+    if (!saved) return;
     setModalOpen(false);
     setTitle('');
     setDescription('');
+    setSelectedCompanies([]);
+    setSelectedDepts([]);
   };
 
   return (
@@ -319,13 +325,14 @@ export const CollegeDrives: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer"
+                  disabled={isCreating}
+                  className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                   style={{
                     backgroundColor: 'var(--accent-primary)',
                     color: 'var(--accent-contrast)',
                   }}
                 >
-                  Create Drive
+                  {isCreating ? 'Creating…' : 'Create Drive'}
                 </button>
               </div>
             </form>

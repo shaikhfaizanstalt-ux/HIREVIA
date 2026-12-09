@@ -8,6 +8,7 @@ export type ApplicationStatus =
   | 'Shortlisted'
   | 'Interview Scheduled'
   | 'Selected'
+  | 'Accepted'
   | 'Rejected';
 
 export type JobApprovalStatus = 'Approved' | 'Pending' | 'Rejected';
@@ -31,6 +32,7 @@ export interface EducationEntry {
 
 export interface StudentRecord {
   id: string;
+  profileId?: string;
   name: string;
   email: string;
   phone: string;

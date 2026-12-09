@@ -30,6 +30,13 @@ For local development:
 ```bash
 npm install
 npm run dev
+
+# Run the security regression suite
+npm test
+
+# Type-check and build
+npm run lint
+npm run build
 ```
 
 Configure the required Supabase environment variables using the names documented in `.env.example`. Never commit private keys or service-role credentials.

@@ -19,12 +19,15 @@ export const StudentJobs: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<'All' | JobType>('All');
   const [modeFilter, setModeFilter] = useState<'All' | WorkMode>('All');
   const [eligibleOnly, setEligibleOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<'newest' | 'deadline'>('newest');
 
   const [selectedJob, setSelectedJob] = useState<JobListing | null>(null);
   const [coverNote, setCoverNote] = useState('');
+  const [isApplying, setIsApplying] = useState(false);
 
+  const today = new Date().toISOString().slice(0, 10);
   const approvedJobs = jobs.filter(
-    (j) => j.isActive && j.approvalStatus === 'Approved'
+    (j) => j.isActive && j.approvalStatus === 'Approved' && j.deadline >= today
   );
 
   useEffect(() => {
@@ -49,6 +52,11 @@ export const StudentJobs: React.FC = () => {
     return matchesQuery && matchesType && matchesMode && matchesEligible;
   });
 
+  const sortedJobs = [...filteredJobs].sort((a, b) => {
+    if (sortBy === 'deadline') return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
+  });
+
   const hasApplied = (jobId: string) =>
     applications.some((a) => a.jobId === jobId && a.studentId === activeStudent.id);
 
@@ -67,9 +75,12 @@ export const StudentJobs: React.FC = () => {
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJob) return;
-    const res = await applyToJob(selectedJob.id, coverNote);
-    if (res.ok) {
-      setCoverNote('');
+    setIsApplying(true);
+    try {
+      const res = await applyToJob(selectedJob.id, coverNote);
+      if (res.ok) setCoverNote('');
+    } finally {
+      setIsApplying(false);
     }
   };
 
@@ -162,6 +173,16 @@ export const StudentJobs: React.FC = () => {
               />
               <span>Eligible for my CGPA ({activeStudent.cgpa})</span>
             </label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'newest' | 'deadline')}
+              aria-label="Sort job listings"
+              className="rounded-lg border px-3 py-2 text-xs font-medium outline-none"
+              style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+            >
+              <option value="newest">Newest first</option>
+              <option value="deadline">Deadline soonest</option>
+            </select>
           </div>
         </div>
       </div>
@@ -198,7 +219,7 @@ export const StudentJobs: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredJobs.map((job) => {
+          {sortedJobs.map((job) => {
             const applied = hasApplied(job.id);
             const eligible = activeStudent.cgpa >= job.minCgpa;
             return (
@@ -447,13 +468,14 @@ export const StudentJobs: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer"
+                    disabled={isApplying}
+                    className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                     style={{
                       backgroundColor: 'var(--accent-primary)',
                       color: 'var(--accent-contrast)',
                     }}
                   >
-                    Submit Application
+                    {isApplying ? 'Submitting…' : 'Submit Application'}
                   </button>
                 </div>
               </form>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, ShieldOff, Crown, RefreshCw, Lock } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
@@ -18,23 +18,36 @@ export const OwnerDashboard: React.FC = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [currentUserId, setCurrentUserId] = useState('');
+  const mountedRef = useRef(true);
 
   const loadAccounts = async () => {
     setLoading(true);
     setError('');
-    const { data, error: loadError } = await (supabase as any).rpc('owner_list_profiles');
-    if (loadError) setError(loadError.message);
-    else setAccounts((data || []) as AccountRow[]);
-    setLoading(false);
+    try {
+      const { data, error: loadError } = await (supabase as any).rpc('owner_list_profiles');
+      if (!mountedRef.current) return;
+      if (loadError) setError(loadError.message);
+      else setAccounts((data || []) as AccountRow[]);
+    } catch (loadError) {
+      if (mountedRef.current) {
+        setError(loadError instanceof Error ? loadError.message : 'Could not load platform accounts. Please try again.');
+      }
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
   };
 
   useEffect(() => {
-    let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (active) setCurrentUserId(data.user?.id || '');
+    mountedRef.current = true;
+    void supabase.auth.getUser().then(({ data, error: authError }) => {
+      if (!mountedRef.current) return;
+      if (authError) setError('Could not verify the current account. Refresh and try again.');
+      else setCurrentUserId(data.user?.id || '');
+    }).catch(() => {
+      if (mountedRef.current) setError('Could not verify the current account. Refresh and try again.');
     });
     void loadAccounts();
-    return () => { active = false; };
+    return () => { mountedRef.current = false; };
   }, []);
 
   const changeAdmin = async (account: AccountRow) => {
@@ -48,17 +61,25 @@ export const OwnerDashboard: React.FC = () => {
     setWorkingId(account.id);
     setError('');
     setNotice('');
-    const { error: changeError } = await (supabase as any).rpc('owner_set_platform_admin', {
-      target_profile_id: account.id,
-      make_admin: makeAdmin,
-    });
-    if (changeError) {
-      setError(`Could not ${makeAdmin ? 'grant' : 'remove'} administrator access: ${changeError.message}`);
-    } else {
-      setNotice(makeAdmin ? `${account.full_name || account.email} is now a Platform Admin.` : `Admin access removed from ${account.full_name || account.email}.`);
-      await loadAccounts();
+    try {
+      const { error: changeError } = await (supabase as any).rpc('owner_set_platform_admin', {
+        target_profile_id: account.id,
+        make_admin: makeAdmin,
+      });
+      if (!mountedRef.current) return;
+      if (changeError) {
+        setError(`Could not ${makeAdmin ? 'grant' : 'remove'} administrator access: ${changeError.message}`);
+      } else {
+        setNotice(makeAdmin ? `${account.full_name || account.email} is now a Platform Admin.` : `Admin access removed from ${account.full_name || account.email}.`);
+        await loadAccounts();
+      }
+    } catch (changeError) {
+      if (mountedRef.current) {
+        setError(`Could not ${makeAdmin ? 'grant' : 'remove'} administrator access: ${changeError instanceof Error ? changeError.message : 'Please try again.'}`);
+      }
+    } finally {
+      if (mountedRef.current) setWorkingId('');
     }
-    setWorkingId('');
   };
 
   const admins = accounts.filter((account) => account.role === 'admin').length;
@@ -75,8 +96,8 @@ export const OwnerDashboard: React.FC = () => {
             Manage platform administrator access. Your Project Owner position is separate from the Admin role.
           </p>
         </div>
-        <button type="button" onClick={() => void loadAccounts()} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }}>
-          <RefreshCw className="w-4 h-4" /> Refresh
+        <button type="button" onClick={() => void loadAccounts()} disabled={loading || Boolean(workingId)} aria-busy={loading} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }}>
+          <RefreshCw className="w-4 h-4" aria-hidden="true" /> {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
@@ -99,7 +120,7 @@ export const OwnerDashboard: React.FC = () => {
         {error && <p role="alert" className="px-5 py-3 text-sm" style={{ color: 'var(--status-danger)' }}>{error}</p>}
         {notice && <p role="status" className="px-5 py-3 text-sm" style={{ color: 'var(--status-success, #22c55e)' }}>{notice}</p>}
         {loading ? (
-          <p className="p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>Loading platform accounts…</p>
+          <p role="status" aria-live="polite" className="p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>Loading platform accounts…</p>
         ) : accounts.length === 0 ? (
           <p className="p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>No registered accounts found.</p>
         ) : (

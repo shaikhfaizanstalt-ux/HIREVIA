@@ -43,6 +43,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     markNotificationRead,
     markAllNotificationsRead,
     activeStudent,
+    updateStudentProfile,
     activeCompany,
     activeCollege,
   } = useApp();
@@ -56,6 +57,54 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [isProjectOwner, setIsProjectOwner] = useState(false);
   const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
+  const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
+
+  // Allow keyboard users to dismiss overlays and dropdowns consistently.
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (sidebarOpen) setSidebarOpen(false);
+      if (notifOpen) setNotifOpen(false);
+      if (userMenuOpen) setUserMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [sidebarOpen, notifOpen, userMenuOpen]);
+
+  // Keep keyboard focus inside the mobile navigation while it is open, then return focus to its trigger.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const navigation = mobileNavRef.current;
+    if (!navigation) return;
+    const getFocusable = () => Array.from(navigation.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ));
+    getFocusable()[0]?.focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        navigation.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    navigation.addEventListener('keydown', trapFocus);
+    return () => {
+      navigation.removeEventListener('keydown', trapFocus);
+      mobileNavTriggerRef.current?.focus();
+    };
+  }, [sidebarOpen]);
 
   // Every role workspace requires a real Supabase session whose profile role matches the route.
   // This blocks local/demo role impersonation and direct URL access without authentication.
@@ -67,9 +116,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       if (!active) return;
       if (authError || !user) { setAccessState('denied'); return; }
       const { data: profile, error: profileError } = await supabase
-        .from('profiles').select('role').eq('id', user.id).maybeSingle();
+        .from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
       if (!active) return;
-      if (profileError || profile?.role !== role) {
+      if (profileError || profile?.role !== role || profile.account_status !== 'Active') {
         setAccessState('denied');
         return;
       }
@@ -124,6 +173,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       const { data } = supabase.storage.from('profile-avatars').getPublicUrl(path);
       const { error: profileError } = await (supabase as any).from('profiles').update({ avatar_url: data.publicUrl }).eq('id', session.userId);
       if (profileError) throw profileError;
+      if (session.role === 'student') {
+        updateStudentProfile(activeStudent.id, { avatarUrl: data.publicUrl });
+      }
       setAvatarUrl(data.publicUrl);
       window.dispatchEvent(new CustomEvent('hirevia:avatar-updated', { detail: data.publicUrl }));
     } catch (error) {
@@ -237,6 +289,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       className="min-h-screen flex"
       style={{ backgroundColor: 'var(--bg-main)', color: 'var(--text-primary)' }}
     >
+      <a href="#hirevia-main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:px-4 focus:py-3 focus:font-semibold" style={{ backgroundColor: "var(--accent-neon)", color: "var(--neon-contrast)" }}>
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside
         className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r sticky top-0 h-screen"
@@ -274,13 +329,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label={`${roleLabel} navigation`}>
           <div
             className="fixed inset-0 bg-black/50"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
           <aside
+            ref={mobileNavRef}
+            tabIndex={-1}
+            id="hirevia-mobile-navigation"
             className="relative w-72 max-w-[82vw] h-full flex flex-col border-r z-10"
             style={{
               backgroundColor: 'var(--bg-sidebar)',
@@ -321,9 +379,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         >
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={mobileNavTriggerRef}
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
+              aria-controls="hirevia-mobile-navigation"
               className="lg:hidden p-2 rounded-lg border cursor-pointer"
               style={{
                 borderColor: 'var(--border-color)',
@@ -366,6 +427,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   setUserMenuOpen(false);
                 }}
                 aria-label="Toggle notifications"
+                aria-expanded={notifOpen}
+                aria-controls="hirevia-notifications-panel"
                 className="relative inline-flex items-center justify-center rounded-lg border p-2 transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-card)',
@@ -386,7 +449,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {notifOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border z-40 overflow-hidden"
+                  id="hirevia-notifications-panel"
+                  className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-2rem))] rounded-xl border z-40 overflow-hidden"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-color)',
@@ -449,7 +513,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               )}
             </div>
 
-            {/* Profile & Demo Role Switcher Menu */}
+            {/* Profile Menu */}
             <div className="relative">
               <button
                 type="button"
@@ -457,6 +521,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   setUserMenuOpen((prev) => !prev);
                   setNotifOpen(false);
                 }}
+                aria-label="Toggle account menu"
+                aria-expanded={userMenuOpen}
+                aria-controls="hirevia-account-menu"
                 className="flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-card)',
@@ -489,7 +556,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {userMenuOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-64 rounded-xl border z-40 overflow-hidden"
+                  id="hirevia-account-menu"
+                  className="absolute right-0 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-xl border z-40 overflow-hidden"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-color)',
@@ -525,7 +593,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       style={{ color: 'var(--status-danger)' }}
                     >
                       <LogOut className="w-3.5 h-3.5" />
-                      <span>Return to Public Site</span>
+                      <span>Sign out</span>
                     </button>
                   </div>
                 </div>
@@ -535,7 +603,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main id="hirevia-main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto outline-none">
           {children}
         </main>
       </div>

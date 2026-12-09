@@ -22,6 +22,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({ status }) => {
 
   if (
     normalized === 'selected' ||
+    normalized === 'accepted' ||
     normalized === 'placed' ||
     normalized === 'approved' ||
     normalized === 'active' ||

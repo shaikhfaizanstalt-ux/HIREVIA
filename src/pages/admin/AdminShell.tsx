@@ -31,8 +31,8 @@ export const AdminShell: React.FC = () => {
     const verifyAdminAccess = async () => {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) { if (active) setAccessState('denied'); return; }
-      const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      if (active) setAccessState(!error && profile?.role === 'admin' ? 'allowed' : 'denied');
+      const { data: profile, error } = await supabase.from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
+      if (active) setAccessState(!error && profile?.role === 'admin' && profile.account_status === 'Active' ? 'allowed' : 'denied');
     };
     void verifyAdminAccess();
     return () => { active = false; };

@@ -43,6 +43,7 @@ export const RecruiterDashboard: React.FC = () => {
     'Shortlisted',
     'Interview Scheduled',
     'Selected',
+    'Accepted',
   ] as const;
 
   const funnelData = pipelineStages.map((stage) => ({
