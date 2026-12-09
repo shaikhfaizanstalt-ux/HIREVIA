@@ -925,7 +925,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (patch.size !== undefined) dbPatch.size = patch.size;
       if (patch.description !== undefined) dbPatch.description = patch.description;
       try {
-        await updateOwnCompanyProfile(session.userId, dbPatch);
+        await updateOwnCompanyProfile(liveCompany.id, dbPatch);
       } catch (error) {
         pushToast('Could not save company profile: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
         return false;
