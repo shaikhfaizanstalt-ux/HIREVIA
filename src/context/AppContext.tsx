@@ -299,7 +299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: row.id, name: row.name, shortName: row.short_name, location: row.location,
           coordinatorName: row.coordinator_name || '', coordinatorEmail: row.coordinator_email || '',
           establishedYear: row.established_year || 0, departments: row.departments || [],
-          verified: row.verified, accountStatus: row.account_status,
+          verified: row.verified, accountStatus: row.account_status as AccountStatus,
         })) }));
       }
     };
@@ -387,9 +387,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             softSkills: row.soft_skills || [],
             resumeFileName: row.resume_file_name || '',
             resumeUpdatedAt: row.resume_updated_at || '',
-            placementStatus: row.placement_status || 'Preparing',
+            placementStatus: (row.placement_status || 'Preparing') as StudentRecord['placementStatus'],
             eligibleForDrives: row.eligible_for_drives ?? false,
-            accountStatus: row.account_status || 'Active',
+            accountStatus: (row.account_status || 'Active') as AccountStatus,
             skillProgress: Array.isArray(row.skill_progress) ? row.skill_progress as StudentRecord['skillProgress'] : [],
           });
         }
@@ -419,7 +419,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recruiterName: row.recruiter_name,
             recruiterEmail: row.recruiter_email,
             verified: row.verified,
-            accountStatus: row.account_status,
+            accountStatus: row.account_status as AccountStatus,
           });
         }
       } else if (role === 'college') {
@@ -441,7 +441,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             establishedYear: row.established_year ?? 0,
             departments: row.departments || [],
             verified: row.verified,
-            accountStatus: row.account_status,
+            accountStatus: row.account_status as AccountStatus,
           });
         }
       }
@@ -656,7 +656,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             location: row.location, website: row.website, size: row.size,
             description: row.description || '', recruiterName: row.recruiter_name,
             recruiterEmail: row.recruiter_email, verified: row.verified,
-            accountStatus: row.account_status,
+            accountStatus: row.account_status as AccountStatus,
           }));
         }
         if (loaded.drives) {
