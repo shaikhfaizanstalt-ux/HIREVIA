@@ -1721,7 +1721,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const markNotificationRead = async (notifId: string): Promise<void> => {
     if (session) {
       const { error } = await supabase.from('notifications')
-        .update({ read: true, updated_at: new Date().toISOString() })
+        .update({ read: true })
         .eq('id', notifId).eq('recipient_profile_id', session.userId);
       if (error) {
         pushToast('Could not update notification: ' + error.message, 'error');
@@ -1740,7 +1740,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (session) {
       if (session.role !== role) return;
       const { error } = await supabase.from('notifications')
-        .update({ read: true, updated_at: new Date().toISOString() })
+        .update({ read: true })
         .eq('recipient_profile_id', session.userId).eq('read', false);
       if (error) {
         pushToast('Could not update notifications: ' + error.message, 'error');

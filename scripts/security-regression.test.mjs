@@ -122,3 +122,12 @@ test('non-admin company, college, and student users cannot reassign Auth ownersh
   assert.match(sql, /revoke all on function public\.guard_org_governance_fields\(\) from public, anon, authenticated/);
   assert.match(sql, /revoke all on function public\.guard_student_governance_fields\(\) from public, anon, authenticated/);
 });
+
+
+test('authenticated recipients can only update the notification read flag', async () => {
+  const sql = await migration('20261209150000_limit_notification_updates_to_read_flag.sql');
+  assert.match(sql, /revoke update on table public\.notifications from public, anon, authenticated/);
+  assert.match(sql, /grant update \(read\) on table public\.notifications to authenticated/);
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.equal((context.match(/\.update\(\{ read: true \}\)/g) || []).length, 2);
+});
