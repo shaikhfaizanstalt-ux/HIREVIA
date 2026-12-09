@@ -1,19 +1,23 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   AccountStatus,
+  AssessmentCategory,
   ApplicationRecord,
   ApplicationStatus,
   AssessmentAttempt,
   AssessmentItem,
   AuthSession,
   CollegeRecord,
+  DifficultyLevel,
   CompanyRecord,
   JobApprovalStatus,
+  JobType,
   JobListing,
   PlacementDrive,
   PlatformActivity,
   ReportedItem,
   StudentRecord,
+  WorkMode,
   ThemeMode,
   UserRole,
   AppNotification,
@@ -139,8 +143,8 @@ function mapJobRow(row: JobRowWithCompany): JobListing {
     companyName: row.companies?.name || 'Company',
     companyInitials: row.companies?.initials || 'CO',
     title: row.title,
-    type: row.type,
-    workMode: row.work_mode,
+    type: row.type as JobType,
+    workMode: row.work_mode as WorkMode,
     location: row.location,
     compensation: row.compensation,
     requiredSkills: row.required_skills || [],
@@ -151,7 +155,7 @@ function mapJobRow(row: JobRowWithCompany): JobListing {
     description: row.description,
     responsibilities: row.responsibilities || [],
     isActive: row.is_active,
-    approvalStatus: row.approval_status,
+    approvalStatus: row.approval_status as JobApprovalStatus,
     rejectionReason: row.rejection_reason || undefined,
   };
 }
@@ -168,7 +172,7 @@ function mapApplicationRow(row: Database['public']['Tables']['applications']['Ro
     jobId: row.job_id,
     studentId: row.student_id,
     appliedAt: row.applied_at.slice(0, 10),
-    status: row.status,
+    status: row.status as ApplicationStatus,
     coverNote: row.cover_note,
     interviewDate: row.interview_date || undefined,
     updatedAt: row.updated_at.slice(0, 10),
@@ -195,9 +199,9 @@ function mapStudentRow(row: ApplicationRowWithStudent['students'] & {}): Student
     softSkills: row.soft_skills || [],
     resumeFileName: row.resume_file_name || '',
     resumeUpdatedAt: row.resume_updated_at || '',
-    placementStatus: row.placement_status || 'Preparing',
+    placementStatus: (row.placement_status || 'Preparing') as StudentRecord['placementStatus'],
     eligibleForDrives: row.eligible_for_drives ?? false,
-    accountStatus: row.account_status || 'Active',
+    accountStatus: (row.account_status || 'Active') as AccountStatus,
     skillProgress: Array.isArray(row.skill_progress) ? row.skill_progress as StudentRecord['skillProgress'] : [],
   };
 }
@@ -285,7 +289,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setState(prev => ({ ...prev, companies: companyRows.map(row => ({
           id: row.id, name: row.name, initials: row.initials, industry: row.industry, location: row.location,
           website: row.website, size: row.size, description: row.description || '', recruiterName: row.recruiter_name,
-          recruiterEmail: row.recruiter_email, verified: row.verified, accountStatus: row.account_status,
+          recruiterEmail: row.recruiter_email, verified: row.verified, accountStatus: row.account_status as AccountStatus,
         })) }));
       }
       if (collegeError) {
@@ -1417,8 +1421,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const created: AssessmentItem = {
         id: createdRow.id,
         title: createdRow.title,
-        category: createdRow.category,
-        difficulty: createdRow.difficulty,
+        category: createdRow.category as AssessmentCategory,
+        difficulty: createdRow.difficulty as DifficultyLevel,
         durationMinutes: createdRow.duration_minutes,
         description: createdRow.description,
         isActive: createdRow.is_active,
@@ -1473,7 +1477,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         companyIds: data.company_ids || [],
         eligibleDepartments: data.eligible_departments || [],
         minCgpa: Number(data.min_cgpa),
-        status: data.status,
+        status: data.status as PlacementDrive['status'],
         registeredStudentIds: data.registered_student_ids || [],
         shortlistedCount: data.shortlisted_count || 0,
         selectedCount: data.selected_count || 0,
