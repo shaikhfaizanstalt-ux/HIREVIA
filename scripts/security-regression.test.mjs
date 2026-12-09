@@ -108,3 +108,17 @@ test('recruiter members can read pending and approved jobs for their own company
   assert.match(sql, /public\.is_company_member\(company_id\)/);
   assert.match(sql, /approval_status = 'approved' and is_active = true/);
 });
+
+
+test('non-admin company, college, and student users cannot reassign Auth ownership links', async () => {
+  const sql = await migration('20261209140000_protect_domain_profile_ownership_links.sql');
+  assert.match(sql, /create or replace function public\.guard_org_governance_fields/);
+  assert.match(sql, /new\.profile_id := old\.profile_id/);
+  assert.match(sql, /new\.verified := old\.verified/);
+  assert.match(sql, /new\.account_status := old\.account_status/);
+  assert.match(sql, /create or replace function public\.guard_student_governance_fields/);
+  assert.match(sql, /new\.eligible_for_drives := old\.eligible_for_drives/);
+  assert.match(sql, /new\.college_id := old\.college_id/);
+  assert.match(sql, /revoke all on function public\.guard_org_governance_fields\(\) from public, anon, authenticated/);
+  assert.match(sql, /revoke all on function public\.guard_student_governance_fields\(\) from public, anon, authenticated/);
+});
