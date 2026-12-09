@@ -70,6 +70,13 @@ These items need external configuration, credentials, or human browser/assistive
 4. **Responsive/accessibility testing:** manually verify 375 px, 768 px, and 1440 px layouts, keyboard-only navigation, screen-reader behavior, and contrast.
 5. **Leaked-password protection:** enable in the Supabase Auth settings if supported by the project's plan.
 
+
+## Supabase migration-history note
+
+The live Supabase project has the reviewed schema changes applied, but its remote migration history is not yet a clean one-to-one mirror of the repository's migration filenames. Several older remote migration records do not have matching source migration files, and some tracked migration filenames use timestamps that differ from the version IDs recorded by Supabase when the migrations were applied through the connected database workflow.
+
+**Do not run `supabase db push` against this project until the historical baseline is reconciled.** A future migration-maintenance task should create a verified baseline or reconcile the remote migration history with the source directory, then test a clean database bootstrap. This does not block the agreed Vercel-only frontend deployment because the current Supabase database already has the changes applied; it is a safeguard against accidental duplicate/incorrect migration execution later.
+
 ## Deployment boundary
 
 No Vercel deployment or deployment retry was initiated. Production release remains assigned to Member 1, as agreed by the team.
