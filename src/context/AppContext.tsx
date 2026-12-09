@@ -1740,7 +1740,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (session) {
       if (session.role !== role) return;
       const { error } = await supabase.from('notifications')
-        .update({ read: true, updated_at: new Date().toISOString() })
+        .update({ read: true })
         .eq('recipient_profile_id', session.userId).eq('read', false);
       if (error) {
         pushToast('Could not update notifications: ' + error.message, 'error');
