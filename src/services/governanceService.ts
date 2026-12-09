@@ -19,11 +19,11 @@ export async function updateGovernedAccountStatus(
   };
 }
 
+/** Verification and its audit event are committed together by a database trigger. */
 export async function setOrganizationVerification(
   entity: 'company' | 'college',
   id: string,
-  verified: boolean,
-  actor: { id: string; name: string }
+  verified: boolean
 ) {
   const table = entity === 'company' ? 'companies' : 'colleges';
   const { data, error } = await (supabase as any).from(table)
@@ -32,10 +32,7 @@ export async function setOrganizationVerification(
   if (error) throw error;
   if (!data) throw new Error('Organization was not found or could not be updated.');
   const action = `${verified ? 'Verified' : 'Revoked verification for'} ${entity} "${data.name}" (record ${id})`;
-  const { error: auditError } = await supabase.from('platform_activities').insert({
-    actor_profile_id: actor.id, actor: actor.name, role: 'admin', action,
-  });
-  return { data, action, auditError };
+  return { data, action };
 }
 
 export async function updateModerationReport(reportId: string, status: 'Resolved' | 'Dismissed') {
