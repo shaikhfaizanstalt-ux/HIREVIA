@@ -131,3 +131,13 @@ test('authenticated recipients can only update the notification read flag', asyn
   const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
   assert.equal((context.match(/\.update\(\{ read: true \}\)/g) || []).length, 2);
 });
+
+
+test('job deletion is disabled for browser clients to preserve application history', async () => {
+  const sql = await migration('20261209160000_preserve_job_application_history.sql');
+  assert.match(sql, /drop policy if exists jobs_delete_recruiter_or_admin/);
+  assert.match(sql, /revoke delete on table public\.jobs from public, anon, authenticated/);
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.match(context, /closeRecruiterJob\(jobId, liveCompany\.id\)/);
+  assert.match(context, /Job posting closed\. Existing application history was retained\./);
+});
