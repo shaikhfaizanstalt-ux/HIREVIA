@@ -13,7 +13,6 @@ import {
 import { useApp } from '../../context/AppContext';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { supabase } from '../../lib/supabase';
-import { listVerifiedColleges, type CollegeDirectoryEntry } from '../../services/collegeService';
 
 export const StudentProfile: React.FC = () => {
   const { activeStudent, updateStudentProfile, pushToast, session } = useApp();
@@ -33,12 +32,6 @@ export const StudentProfile: React.FC = () => {
   const [name, setName] = useState(activeStudent.name);
   const [email, setEmail] = useState(activeStudent.email);
   const [phone, setPhone] = useState(activeStudent.phone);
-  const [collegeName, setCollegeName] = useState(activeStudent.collegeName);
-  const [collegeId, setCollegeId] = useState(activeStudent.collegeId || '');
-  const [availableColleges, setAvailableColleges] = useState<CollegeDirectoryEntry[]>([]);
-  const [department, setDepartment] = useState(activeStudent.department);
-  const [graduationYear, setGraduationYear] = useState(String(activeStudent.graduationYear));
-  const [cgpa, setCgpa] = useState(String(activeStudent.cgpa));
   const [headline, setHeadline] = useState(activeStudent.headline);
   const [bio, setBio] = useState(activeStudent.bio);
 
@@ -50,16 +43,6 @@ export const StudentProfile: React.FC = () => {
   const [resumeUpdatedAt, setResumeUpdatedAt] = useState(activeStudent.resumeUpdatedAt);
   const [resumeUploading, setResumeUploading] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    void listVerifiedColleges().then((items) => {
-      if (active) setAvailableColleges(items);
-    }).catch((error: unknown) => {
-      if (active) pushToast('Could not load verified colleges: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
-    });
-    return () => { active = false; };
-  }, []);
-
   // Supabase data arrives asynchronously after the route mounts. Keep the form
   // synchronized until the user starts editing, instead of leaving stale blanks.
   useEffect(() => {
@@ -67,19 +50,12 @@ export const StudentProfile: React.FC = () => {
     setName(activeStudent.name);
     setEmail(activeStudent.email);
     setPhone(activeStudent.phone);
-    setCollegeName(activeStudent.collegeName);
-    setCollegeId(activeStudent.collegeId || '');
-    setDepartment(activeStudent.department);
-    setGraduationYear(String(activeStudent.graduationYear || ''));
-    setCgpa(String(activeStudent.cgpa || ''));
     setHeadline(activeStudent.headline);
     setBio(activeStudent.bio);
     setResumeFilePath(activeStudent.resumeFileName);
     setResumeUpdatedAt(activeStudent.resumeUpdatedAt);
   }, [
     activeStudent.id, activeStudent.name, activeStudent.email, activeStudent.phone,
-    activeStudent.collegeName, activeStudent.collegeId, activeStudent.department, activeStudent.graduationYear,
-    activeStudent.cgpa, activeStudent.headline, activeStudent.bio,
     activeStudent.resumeFileName, activeStudent.resumeUpdatedAt, editing,
   ]);
 
@@ -95,18 +71,11 @@ export const StudentProfile: React.FC = () => {
       pushToast('Name and email cannot be empty.', 'error');
       return;
     }
-    const parsedCgpa = Math.min(10, Math.max(0, Number(cgpa) || activeStudent.cgpa));
-    const parsedYear = Number(graduationYear) || activeStudent.graduationYear;
 
     updateStudentProfile(activeStudent.id, {
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      collegeId,
-      collegeName: availableColleges.find((college) => college.id === collegeId)?.name || collegeName.trim(),
-      department: department.trim(),
-      graduationYear: parsedYear,
-      cgpa: parsedCgpa,
       headline: headline.trim(),
       bio: bio.trim(),
     });
@@ -390,81 +359,34 @@ export const StudentProfile: React.FC = () => {
                   }}
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                  College
-                </label>
-                <select
-                  value={collegeId}
-                  onChange={(e) => {
-                    setCollegeId(e.target.value);
-                    setCollegeName(availableColleges.find((college) => college.id === e.target.value)?.name || '');
-                  }}
-                  aria-label="College or university"
-                  className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
-                  style={{
-                    backgroundColor: 'var(--bg-secondary)',
-                    borderColor: 'var(--border-color)',
-                  }}
-                >
-                  <option value="">Select a verified college</option>
-                  {collegeId && !availableColleges.some((college) => college.id === collegeId) && (
-                    <option value={collegeId}>{collegeName || 'Current college affiliation'}</option>
-                  )}
-                  {availableColleges.map((college) => (
-                    <option key={college.id} value={college.id}>{college.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                  Department
-                </label>
-                <input
-                  type="text"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
-                  style={{
-                    backgroundColor: 'var(--bg-secondary)',
-                    borderColor: 'var(--border-color)',
-                  }}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="sm:col-span-2 rounded-lg border p-4 space-y-3" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}>
                 <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    Graduation Year
-                  </label>
-                  <input
-                    type="number"
-                    value={graduationYear}
-                    onChange={(e) => setGraduationYear(e.target.value)}
-                    className="w-full rounded-lg border px-3 py-2 text-sm outline-none tabular-nums"
-                    style={{
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderColor: 'var(--border-color)',
-                    }}
-                  />
+                  <p className="text-xs font-semibold">Verified Academic Record</p>
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                    Your college coordinator maintains these details so placement eligibility is based on verified records.
+                  </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    CGPA (out of 10)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="10"
-                    value={cgpa}
-                    onChange={(e) => setCgpa(e.target.value)}
-                    className="w-full rounded-lg border px-3 py-2 text-sm outline-none tabular-nums"
-                    style={{
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderColor: 'var(--border-color)',
-                    }}
-                  />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                  <div>
+                    <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>College</span>
+                    <span className="font-medium">{activeStudent.collegeName || 'Not linked'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>Department</span>
+                    <span className="font-medium">{activeStudent.department || 'Not provided'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>Graduation year</span>
+                    <span className="font-medium tabular-nums">{activeStudent.graduationYear || 'Not provided'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>CGPA</span>
+                    <span className="font-medium tabular-nums">{activeStudent.cgpa.toFixed(2)} / 10</span>
+                  </div>
                 </div>
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Contact your college placement coordinator if any academic detail needs correction.
+                </p>
               </div>
             </div>
             <div>

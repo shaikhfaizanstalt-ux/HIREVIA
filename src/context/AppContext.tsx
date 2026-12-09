@@ -115,6 +115,7 @@ interface AppContextValue extends StoredState {
   createPlacementDrive: (drive: Omit<PlacementDrive, 'id' | 'registeredStudentIds' | 'shortlistedCount' | 'selectedCount'>) => Promise<boolean>;
   toggleStudentEligibility: (studentId: string) => Promise<boolean>;
   updateStudentPlacementStatus: (studentId: string, status: StudentRecord['placementStatus']) => Promise<boolean>;
+  updateStudentAcademicRecord: (studentId: string, patch: Partial<Pick<StudentRecord, 'department' | 'graduationYear' | 'cgpa'>>) => Promise<boolean>;
   setAccountStatus: (entity: 'student' | 'company' | 'college', id: string, status: AccountStatus) => void;
   toggleCompanyVerified: (companyId: string) => void;
   toggleCollegeVerified: (collegeId: string) => void;
@@ -867,14 +868,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Your student record is still loading or is unavailable. No profile was changed.', 'error');
         return;
       }
+      if (patch.collegeId !== undefined || patch.department !== undefined || patch.graduationYear !== undefined || patch.cgpa !== undefined) {
+        pushToast('Academic records are maintained by your college coordinator. Contact them to request a correction.', 'error');
+        return;
+      }
       const dbPatch: Database['public']['Tables']['students']['Update'] = {};
       if (patch.name !== undefined) dbPatch.name = patch.name;
       if (patch.phone !== undefined) dbPatch.phone = patch.phone;
       if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl || null;
-      if (patch.collegeId !== undefined) dbPatch.college_id = patch.collegeId || null;
-      if (patch.department !== undefined) dbPatch.department = patch.department;
-      if (patch.graduationYear !== undefined) dbPatch.graduation_year = patch.graduationYear || null;
-      if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa || null;
       if (patch.headline !== undefined) dbPatch.headline = patch.headline;
       if (patch.bio !== undefined) dbPatch.bio = patch.bio;
       if (patch.education !== undefined) dbPatch.education = patch.education as unknown as Database['public']['Tables']['students']['Update']['education'];
@@ -1548,6 +1549,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
+
+  const updateStudentAcademicRecord = async (
+    studentId: string,
+    patch: Partial<Pick<StudentRecord, 'department' | 'graduationYear' | 'cgpa'>>
+  ): Promise<boolean> => {
+    if (!session || (session.role !== 'college' && session.role !== 'admin')) {
+      pushToast('Only the college coordinator or an administrator can update verified academic records.', 'error');
+      return false;
+    }
+    if (session.role === 'college' && !liveCollege?.id) {
+      pushToast('Your college record is still loading or unavailable.', 'error');
+      return false;
+    }
+    if (patch.cgpa !== undefined && (!Number.isFinite(patch.cgpa) || patch.cgpa < 0 || patch.cgpa > 10)) {
+      pushToast('CGPA must be between 0 and 10.', 'error');
+      return false;
+    }
+    if (patch.graduationYear !== undefined && (!Number.isInteger(patch.graduationYear) || patch.graduationYear < 2000 || patch.graduationYear > 2100)) {
+      pushToast('Graduation year must be between 2000 and 2100.', 'error');
+      return false;
+    }
+
+    const dbPatch: Database['public']['Tables']['students']['Update'] = {};
+    if (patch.department !== undefined) dbPatch.department = patch.department.trim();
+    if (patch.graduationYear !== undefined) dbPatch.graduation_year = patch.graduationYear || null;
+    if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa;
+
+    const update = supabase.from('students').update({
+      ...dbPatch,
+      updated_at: new Date().toISOString(),
+    }).eq('id', studentId);
+    const { data, error } = session.role === 'college'
+      ? await update.eq('college_id', liveCollege!.id).select('id').maybeSingle()
+      : await update.select('id').maybeSingle();
+
+    if (error || !data) {
+      pushToast('Academic record was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
+      return false;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      students: prev.students.map((student) => student.id === studentId ? { ...student, ...patch } : student),
+    }));
+    pushToast('Verified student academic record saved.');
+    return true;
+  };
+
   const setAccountStatus = async (
     entity: 'student' | 'company' | 'college',
     id: string,
@@ -1790,6 +1839,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createPlacementDrive,
         toggleStudentEligibility,
         updateStudentPlacementStatus,
+        updateStudentAcademicRecord,
         setAccountStatus,
         toggleCompanyVerified,
         toggleCollegeVerified,

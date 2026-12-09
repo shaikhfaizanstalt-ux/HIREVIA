@@ -141,3 +141,20 @@ test('job deletion is disabled for browser clients to preserve application histo
   assert.match(context, /closeRecruiterJob\(jobId, liveCompany\.id\)/);
   assert.match(context, /Job posting closed\. Existing application history was retained\./);
 });
+
+
+test('students cannot self-edit verified CGPA, department, graduation year, or college affiliation', async () => {
+  const sql = await migration('20261209170000_lock_student_academic_eligibility_fields.sql');
+  assert.match(sql, /new\.department := old\.department/);
+  assert.match(sql, /new\.graduation_year := old\.graduation_year/);
+  assert.match(sql, /new\.cgpa := old\.cgpa/);
+  assert.match(sql, /public\.is_college_owner\(old\.college_id\)/);
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.match(context, /Academic records are maintained by your college coordinator/);
+  assert.match(context, /updateStudentAcademicRecord/);
+  const studentPage = await readFile(new URL('../src/pages/student/StudentProfile.tsx', import.meta.url), 'utf8');
+  assert.match(studentPage, /Verified Academic Record/);
+  assert.doesNotMatch(studentPage, /setCgpa|setDepartment|setGraduationYear/);
+  const collegePage = await readFile(new URL('../src/pages/college/CollegeStudents.tsx', import.meta.url), 'utf8');
+  assert.match(collegePage, /Save verified record/);
+});
