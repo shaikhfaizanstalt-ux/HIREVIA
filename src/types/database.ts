@@ -44,7 +44,7 @@ export type Database = {
           id: string
           interview_date: string | null
           job_id: string
-          status: string
+          status: DbApplicationStatus
           student_id: string
           updated_at: string
         }
@@ -56,7 +56,7 @@ export type Database = {
           id?: string
           interview_date?: string | null
           job_id: string
-          status?: string
+          status?: DbApplicationStatus
           student_id: string
           updated_at?: string
         }
@@ -67,7 +67,7 @@ export type Database = {
           id?: string
           interview_date?: string | null
           job_id?: string
-          status?: string
+          status?: DbApplicationStatus
           student_id?: string
           updated_at?: string
         }
@@ -199,10 +199,10 @@ export type Database = {
       }
       assessments: {
         Row: {
-          category: string
+          category: DbAssessmentCategory
           created_at: string
           description: string
-          difficulty: string
+          difficulty: DbDifficultyLevel
           duration_minutes: number
           id: string
           is_active: boolean
@@ -211,10 +211,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          category: string
+          category: DbAssessmentCategory
           created_at?: string
           description: string
-          difficulty: string
+          difficulty: DbDifficultyLevel
           duration_minutes: number
           id?: string
           is_active?: boolean
@@ -222,10 +222,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          category?: string
+          category?: DbAssessmentCategory
           created_at?: string
           description?: string
-          difficulty?: string
+          difficulty?: DbDifficultyLevel
           duration_minutes?: number
           id?: string
           is_active?: boolean
@@ -236,7 +236,7 @@ export type Database = {
       }
       colleges: {
         Row: {
-          account_status: string
+          account_status: DbAccountStatus
           coordinator_email: string | null
           coordinator_name: string | null
           created_at: string
@@ -252,7 +252,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          account_status?: string
+          account_status?: DbAccountStatus
           coordinator_email?: string | null
           coordinator_name?: string | null
           created_at?: string
@@ -267,7 +267,7 @@ export type Database = {
           verified?: boolean
         }
         Update: {
-          account_status?: string
+          account_status?: DbAccountStatus
           coordinator_email?: string | null
           coordinator_name?: string | null
           created_at?: string
@@ -293,7 +293,7 @@ export type Database = {
       }
       companies: {
         Row: {
-          account_status: string
+          account_status: DbAccountStatus
           created_at: string
           description: string
           id: string
@@ -311,7 +311,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          account_status?: string
+          account_status?: DbAccountStatus
           created_at?: string
           description?: string
           id?: string
@@ -328,7 +328,7 @@ export type Database = {
           website: string
         }
         Update: {
-          account_status?: string
+          account_status?: DbAccountStatus
           created_at?: string
           description?: string
           id?: string
@@ -359,7 +359,7 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
-          membership_role: string
+          membership_role: DbCompanyMembershipRole
           profile_id: string
         }
         ComputedFields: never
@@ -367,14 +367,14 @@ export type Database = {
           company_id: string
           created_at?: string
           id?: string
-          membership_role?: string
+          membership_role?: DbCompanyMembershipRole
           profile_id: string
         }
         Update: {
           company_id?: string
           created_at?: string
           id?: string
-          membership_role?: string
+          membership_role?: DbCompanyMembershipRole
           profile_id?: string
         }
         Relationships: [
@@ -436,7 +436,7 @@ export type Database = {
       }
       jobs: {
         Row: {
-          approval_status: string
+          approval_status: DbJobApprovalStatus
           company_id: string
           compensation: string
           created_at: string
@@ -452,13 +452,13 @@ export type Database = {
           required_skills: string[]
           responsibilities: string[]
           title: string
-          type: string
+          type: DbJobType
           updated_at: string
-          work_mode: string
+          work_mode: DbWorkMode
         }
         ComputedFields: never
         Insert: {
-          approval_status?: string
+          approval_status?: DbJobApprovalStatus
           company_id: string
           compensation: string
           created_at?: string
@@ -474,12 +474,12 @@ export type Database = {
           required_skills?: string[]
           responsibilities?: string[]
           title: string
-          type: string
+          type: DbJobType
           updated_at?: string
-          work_mode: string
+          work_mode: DbWorkMode
         }
         Update: {
-          approval_status?: string
+          approval_status?: DbJobApprovalStatus
           company_id?: string
           compensation?: string
           created_at?: string
@@ -495,9 +495,9 @@ export type Database = {
           required_skills?: string[]
           responsibilities?: string[]
           title?: string
-          type?: string
+          type?: DbJobType
           updated_at?: string
-          work_mode?: string
+          work_mode?: DbWorkMode
         }
         Relationships: [
           {
@@ -511,7 +511,7 @@ export type Database = {
       }
       notifications: {
         Row: {
-          category: string
+          category: DbNotificationCategory
           created_at: string
           id: string
           message: string
@@ -523,7 +523,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          category: string
+          category: DbNotificationCategory
           created_at?: string
           id?: string
           message: string
@@ -534,7 +534,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          category?: string
+          category?: DbNotificationCategory
           created_at?: string
           id?: string
           message?: string
@@ -567,7 +567,7 @@ export type Database = {
           registered_student_ids: string[]
           selected_count: number
           shortlisted_count: number
-          status: string
+          status: DbDriveStatus
           title: string
           updated_at: string
         }
@@ -584,7 +584,7 @@ export type Database = {
           registered_student_ids?: string[]
           selected_count?: number
           shortlisted_count?: number
-          status?: string
+          status?: DbDriveStatus
           title: string
           updated_at?: string
         }
@@ -600,7 +600,7 @@ export type Database = {
           registered_student_ids?: string[]
           selected_count?: number
           shortlisted_count?: number
-          status?: string
+          status?: DbDriveStatus
           title?: string
           updated_at?: string
         }
@@ -621,7 +621,7 @@ export type Database = {
           actor_profile_id: string | null
           created_at: string
           id: string
-          role: string
+          role: DbUserRole
         }
         ComputedFields: never
         Insert: {
@@ -630,7 +630,7 @@ export type Database = {
           actor_profile_id?: string | null
           created_at?: string
           id?: string
-          role: string
+          role: DbUserRole
         }
         Update: {
           action?: string
@@ -638,7 +638,7 @@ export type Database = {
           actor_profile_id?: string | null
           created_at?: string
           id?: string
-          role?: string
+          role?: DbUserRole
         }
         Relationships: [
           {
@@ -652,34 +652,34 @@ export type Database = {
       }
       profiles: {
         Row: {
-          account_status: string
+          account_status: DbAccountStatus
           avatar_url: string | null
           created_at: string
           email: string
           full_name: string
           id: string
-          role: string
+          role: DbUserRole
           updated_at: string
         }
         ComputedFields: never
         Insert: {
-          account_status?: string
+          account_status?: DbAccountStatus
           avatar_url?: string | null
           created_at?: string
           email: string
           full_name: string
           id: string
-          role?: string
+          role?: DbUserRole
           updated_at?: string
         }
         Update: {
-          account_status?: string
+          account_status?: DbAccountStatus
           avatar_url?: string | null
           created_at?: string
           email?: string
           full_name?: string
           id?: string
-          role?: string
+          role?: DbUserRole
           updated_at?: string
         }
         Relationships: []
@@ -745,10 +745,10 @@ export type Database = {
           reason: string
           reported_by: string
           reporter_profile_id: string | null
-          status: string
+          status: DbReportStatus
           target_id: string | null
           target_name: string
-          target_type: string
+          target_type: DbReportTargetType
           updated_at: string
         }
         ComputedFields: never
@@ -758,10 +758,10 @@ export type Database = {
           reason: string
           reported_by?: string
           reporter_profile_id?: string | null
-          status?: string
+          status?: DbReportStatus
           target_id?: string | null
           target_name: string
-          target_type: string
+          target_type: DbReportTargetType
           updated_at?: string
         }
         Update: {
@@ -770,10 +770,10 @@ export type Database = {
           reason?: string
           reported_by?: string
           reporter_profile_id?: string | null
-          status?: string
+          status?: DbReportStatus
           target_id?: string | null
           target_name?: string
-          target_type?: string
+          target_type?: DbReportTargetType
           updated_at?: string
         }
         Relationships: [
@@ -862,7 +862,7 @@ export type Database = {
       }
       students: {
         Row: {
-          account_status: string
+          account_status: DbAccountStatus
           avatar_url: string | null
           bio: string
           cgpa: number | null
@@ -877,7 +877,7 @@ export type Database = {
           id: string
           name: string
           phone: string
-          placement_status: string
+          placement_status: DbPlacementStatus
           profile_id: string | null
           resume_file_name: string
           resume_updated_at: string | null
@@ -888,7 +888,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          account_status?: string
+          account_status?: DbAccountStatus
           avatar_url?: string | null
           bio?: string
           cgpa?: number | null
@@ -903,7 +903,7 @@ export type Database = {
           id?: string
           name: string
           phone?: string
-          placement_status?: string
+          placement_status?: DbPlacementStatus
           profile_id?: string | null
           resume_file_name?: string
           resume_updated_at?: string | null
@@ -913,7 +913,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          account_status?: string
+          account_status?: DbAccountStatus
           avatar_url?: string | null
           bio?: string
           cgpa?: number | null
@@ -928,7 +928,7 @@ export type Database = {
           id?: string
           name?: string
           phone?: string
-          placement_status?: string
+          placement_status?: DbPlacementStatus
           profile_id?: string | null
           resume_file_name?: string
           resume_updated_at?: string | null
