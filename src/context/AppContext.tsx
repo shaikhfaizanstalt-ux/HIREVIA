@@ -1662,19 +1662,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const savedJob = mapJobRow(data as unknown as JobRowWithCompany);
-      const { data: authData } = await supabase.auth.getUser();
-      const { error: auditError } = await supabase.from('platform_activities').insert({
-        actor_profile_id: authData.user?.id || session.userId,
-        actor: session.name,
-        role: 'admin',
-        action: `${approvalStatus} job "${savedJob.title}" (job ${jobId})`,
-      });
+      // The database trigger writes the audit event in the same transaction
+      // as the approval change, so a separate client-side insert is unnecessary.
       setState((prev) => ({
         ...prev,
         jobs: prev.jobs.map((job) => job.id === jobId ? savedJob : job),
       }));
-      if (auditError) pushToast('Job status saved, but audit logging failed: ' + auditError.message, 'error');
-      else pushToast(`Job posting ${approvalStatus.toLowerCase()} and audit event saved.`);
+      pushToast(`Job posting ${approvalStatus.toLowerCase()} and audit event saved.`);
       return true;
     }
 
