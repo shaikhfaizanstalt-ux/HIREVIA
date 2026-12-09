@@ -60,3 +60,16 @@ test('assessment read RPCs require an active student or active admin and active 
   assert.match(sql, /revoke all on function public\.get_assessment_questions\(uuid\) from public, anon/);
   assert.match(sql, /revoke all on function public\.get_assessment_attempt_review\(uuid\) from public, anon/);
 });
+
+
+test('auth signup provisioning rejects duplicate ownership and creates recruiter memberships safely', async () => {
+  const sql = await migration('20261209120000_reconcile_auth_signup_provisioning.sql');
+  assert.match(sql, /requested_role in \('student', 'recruiter', 'college'\)/);
+  assert.match(sql, /a student record already uses this email address/);
+  assert.match(sql, /pg_advisory_xact_lock\(hashtextextended\(normalized_org, 0\)\)/);
+  assert.match(sql, /regexp_replace\(lower\(btrim\(c\.name\)\), '\[\^a-z0-9\]\+', '', 'g'\) = normalized_org/);
+  assert.match(sql, /values\(matched_company_id, new\.id, 'owner'\)/);
+  assert.match(sql, /values\(matched_company_id, new\.id, 'recruiter'\)/);
+  assert.match(sql, /this institution is already linked to another college account/);
+  assert.match(sql, /revoke all on function public\.handle_new_user\(\) from public, anon, authenticated/);
+});
