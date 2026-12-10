@@ -1032,8 +1032,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const message = 'Complete your student profile before applying to a job.';
         pushToast(message, 'error');
         return { ok: false, message };
-      }        if (liveStudent.accountStatus !== 'Active') {
-          const message = 'Your student account is inactive.';
+      }
+      if (liveStudent.accountStatus !== 'Active') {
+        const message = 'Your student account is inactive.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
       if (!job.isActive || job.approvalStatus !== 'Approved' || job.deadline < new Date().toISOString().slice(0, 10)) {
         const message = 'This job is no longer accepting applications.';
         pushToast(message, 'error');
