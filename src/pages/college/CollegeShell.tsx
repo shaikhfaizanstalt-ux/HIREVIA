@@ -9,7 +9,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { DashboardLayout, NavItem } from '../../components/DashboardLayout';
-import { RoleSettingsView } from '../../components/RoleSettingsView';
+import { CollegeProfileSettings } from './CollegeProfileSettings';
 import { CollegeCompanies } from './CollegeCompanies';
 import { CollegeDashboard } from './CollegeDashboard';
 import { CollegeDrives } from './CollegeDrives';
@@ -34,7 +34,7 @@ export const CollegeShell: React.FC = () => {
         <Route path="drives" element={<CollegeDrives />} />
         <Route path="companies" element={<CollegeCompanies />} />
         <Route path="reports" element={<CollegeReports />} />
-        <Route path="settings" element={<RoleSettingsView role="college" />} />
+        <Route path="settings" element={<CollegeProfileSettings />} />
       </Routes>
     </DashboardLayout>
   );
