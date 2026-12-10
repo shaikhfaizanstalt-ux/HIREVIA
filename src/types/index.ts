@@ -1,4 +1,4 @@
-export type UserRole = 'student' | 'recruiter' | 'college' | 'admin';
+export type UserRole = 'student' | 'recruiter' | 'admin';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -150,28 +150,11 @@ export interface CollegeRecord {
   name: string;
   shortName: string;
   location: string;
-  coordinatorName: string;
-  coordinatorEmail: string;
-  establishedYear: number;
   departments: string[];
   verified: boolean;
   accountStatus: AccountStatus;
 }
 
-export interface PlacementDrive {
-  id: string;
-  collegeId: string;
-  title: string;
-  driveDate: string;
-  companyIds: string[];
-  eligibleDepartments: string[];
-  minCgpa: number;
-  status: 'Upcoming' | 'Active' | 'Completed';
-  registeredStudentIds: string[];
-  shortlistedCount: number;
-  selectedCount: number;
-  description: string;
-}
 
 export interface AppNotification {
   id: string;

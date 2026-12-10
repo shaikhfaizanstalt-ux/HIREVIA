@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 import type { AccountStatus } from '../types';
 
 export async function updateGovernedAccountStatus(
-  entity: 'student' | 'company' | 'college',
+  entity: 'student' | 'company',
   id: string,
   accountStatus: AccountStatus
 ) {

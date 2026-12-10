@@ -45,7 +45,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     activeStudent,
     updateStudentProfile,
     activeCompany,
-    activeCollege,
   } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
@@ -210,20 +209,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         avatar: avatarUrl,
         initials: activeCompany.initials,
       };
-    }
-    if (role === 'college') {
-      return {
-        name: session?.role === 'college' ? session.name : activeCollege.coordinatorName,
-        subtitle: activeCollege.shortName,
-        avatar: avatarUrl,
-        initials: activeCollege.shortName
-          .split(' ')
-          .map((w) => w[0])
-          .join('')
-          .slice(0, 2),
-      };
-    }
-    return {
+    }    return {
       name: roleLabel === 'Project Owner' ? (session?.name || 'Project Owner') : session?.role === 'admin' ? session.name : 'Platform Administrator',
       subtitle: roleLabel === 'Project Owner' ? (session?.email || 'Project governance') : session?.role === 'admin' ? session.email : 'Hirevia Operations',
       avatar: avatarUrl,
