@@ -2020,6 +2020,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeCollege,
         updateStudentProfile,
         updateCompanyProfile,
+        updateCollegeProfile,
         createJob,
         updateJob,
         deleteJob,
