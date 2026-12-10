@@ -762,6 +762,119 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [session?.userId]);
 
+  // Keep student, campus-drive, application, and notification views synchronized
+  // across sessions. Realtime is primary; focus/30-second refresh is the fallback.
+  useEffect(() => {
+    if (!session?.userId) return;
+    let cancelled = false;
+
+    const refreshSyncedData = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const isCampus = session.role === 'college' || session.role === 'admin';
+      const isStudent = session.role === 'student';
+      const tasks: Promise<any>[] = [
+        supabase.from('applications').select('*, students(*, colleges(name))').order('applied_at', { ascending: false }),
+        supabase.from('notifications').select('*').eq('recipient_profile_id', session.userId).order('created_at', { ascending: false }),
+      ];
+      if (isCampus) tasks.push(supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
+      if (isStudent) tasks.push(supabase.from('students').select('*, colleges(name)').eq('profile_id', session.userId).maybeSingle());
+      if (isCampus || isStudent) tasks.push(supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
+
+      const results = await Promise.all(tasks);
+      if (cancelled) return;
+      const [applicationResult, notificationResult] = results;
+      if (!applicationResult.error && applicationResult.data) {
+        const rows = applicationResult.data as unknown as ApplicationRowWithStudent[];
+        const refreshedApps = rows.map(mapApplicationRow);
+        const applicantById = new Map<string, StudentRecord>();
+        rows.forEach((row) => {
+          if (row.students) applicantById.set(row.students.id, mapStudentRow(row.students));
+        });
+        setState((prev) => {
+          const studentsById = new Map(prev.students.map((student) => [student.id, student]));
+          applicantById.forEach((student, id) => studentsById.set(id, student));
+          return { ...prev, applications: refreshedApps, students: isCampus ? Array.from(studentsById.values()) : prev.students };
+        });
+      }
+      if (!notificationResult.error && notificationResult.data) {
+        setState((prev) => ({ ...prev, notifications: notificationResult.data.map((row: any) => ({
+          id: row.id, recipientRole: row.recipient_role as UserRole, title: row.title,
+          message: row.message, timestamp: row.created_at, read: row.read,
+          category: row.category as AppNotification['category'],
+        })) }));
+      }
+
+      let nextIndex = 2;
+      if (isCampus) {
+        const studentResult = results[nextIndex++];
+        if (!studentResult.error && studentResult.data) {
+          setState((prev) => ({ ...prev, students: studentResult.data.map((row: any) => mapStudentRow(row)) }));
+        }
+      }
+      if (isStudent) {
+        const studentResult = results[nextIndex++];
+        if (!studentResult.error && studentResult.data) {
+          const row = studentResult.data;
+          if (row) {
+            setLiveStudent({
+              id: row.id, profileId: row.profile_id || undefined,
+              name: row.name || session.name, email: row.email || session.email,
+              phone: row.phone || '', collegeId: row.college_id || '',
+              collegeName: row.colleges?.name || '', department: row.department || '',
+              graduationYear: row.graduation_year ?? 0, cgpa: Number(row.cgpa ?? 0),
+              avatarUrl: row.avatar_url || undefined, headline: row.headline || '',
+              bio: row.bio || '', education: Array.isArray(row.education) ? row.education as unknown as StudentRecord['education'] : [],
+              technicalSkills: row.technical_skills || [], softSkills: row.soft_skills || [],
+              resumeFileName: row.resume_file_name || '', resumeUpdatedAt: row.resume_updated_at || '',
+              placementStatus: (row.placement_status || 'Preparing') as StudentRecord['placementStatus'],
+              eligibleForDrives: row.eligible_for_drives ?? false,
+              accountStatus: (row.account_status || 'Active') as AccountStatus,
+              skillProgress: Array.isArray(row.skill_progress) ? row.skill_progress as StudentRecord['skillProgress'] : [],
+            });
+          }
+        }
+      }
+      if (isCampus || isStudent) {
+        const driveResult = results[nextIndex];
+        if (!driveResult.error && driveResult.data) {
+          setState((prev) => ({ ...prev, drives: driveResult.data.map((row: any) => ({
+            id: row.id, collegeId: row.college_id, title: row.title, driveDate: row.drive_date,
+            companyIds: row.company_ids || [], eligibleDepartments: row.eligible_departments || [],
+            minCgpa: Number(row.min_cgpa || 0), status: row.status,
+            registeredStudentIds: row.registered_student_ids || [],
+            shortlistedCount: row.shortlisted_count || 0, selectedCount: row.selected_count || 0,
+            description: row.description || '',
+          })) }));
+        }
+      }
+    };
+
+    void refreshSyncedData();
+    const channel = supabase.channel(`hirevia-sync-${session.userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applications' }, () => { void refreshSyncedData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_profile_id=eq.${session.userId}` }, () => { void refreshSyncedData(); });
+
+    if (session.role === 'college' || session.role === 'admin') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => { void refreshSyncedData(); });
+    } else if (session.role === 'student') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'students', filter: `profile_id=eq.${session.userId}` }, () => { void refreshSyncedData(); });
+    }
+    if (session.role === 'college' || session.role === 'student' || session.role === 'admin') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'placement_drives' }, () => { void refreshSyncedData(); });
+    }
+    channel.subscribe();
+
+    const timer = window.setInterval(() => { void refreshSyncedData(); }, 30000);
+    const onFocus = () => { void refreshSyncedData(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [session?.role, session?.userId]);
+
   const toggleTheme = () => {
     setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
