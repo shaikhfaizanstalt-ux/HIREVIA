@@ -1682,9 +1682,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only the college workspace or an administrator can change drive eligibility.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('students')
+      if (session.role === 'college' && !liveCollege?.id) {
+        pushToast('Your college workspace is not ready. Refresh and try again.', 'error');
+        return false;
+      }
+      const eligibilityUpdate = supabase.from('students')
         .update({ eligible_for_drives: nextEligible, updated_at: new Date().toISOString() })
-        .eq('id', studentId).select('id').maybeSingle();
+        .eq('id', studentId);
+      const { data, error } = session.role === 'college'
+        ? await eligibilityUpdate.eq('college_id', liveCollege!.id).select('id').maybeSingle()
+        : await eligibilityUpdate.select('id').maybeSingle();
       if (error || !data) {
         pushToast('Student eligibility was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
         return false;
@@ -1707,9 +1714,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only the college workspace or an administrator can update placement status.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('students')
+      if (session.role === 'college' && !liveCollege?.id) {
+        pushToast('Your college workspace is not ready. Refresh and try again.', 'error');
+        return false;
+      }
+      const placementUpdate = supabase.from('students')
         .update({ placement_status: placementStatus, updated_at: new Date().toISOString() })
-        .eq('id', studentId).select('id').maybeSingle();
+        .eq('id', studentId);
+      const { data, error } = session.role === 'college'
+        ? await placementUpdate.eq('college_id', liveCollege!.id).select('id').maybeSingle()
+        : await placementUpdate.select('id').maybeSingle();
       if (error || !data) {
         pushToast('Placement status was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
         return false;
