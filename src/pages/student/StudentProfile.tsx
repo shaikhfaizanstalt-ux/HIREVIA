@@ -363,7 +363,7 @@ export const StudentProfile: React.FC = () => {
                 <div>
                   <p className="text-xs font-semibold">Verified Academic Record</p>
                   <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                    Your college coordinator maintains these details so placement eligibility is based on verified records.
+                    HireVia administrators review academic details to help keep student profiles accurate.
                   </p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
@@ -385,7 +385,7 @@ export const StudentProfile: React.FC = () => {
                   </div>
                 </div>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Contact your college placement coordinator if any academic detail needs correction.
+                  Contact HireVia support if any academic detail needs correction.
                 </p>
               </div>
             </div>
