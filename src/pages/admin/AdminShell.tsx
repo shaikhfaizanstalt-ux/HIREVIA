@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import {
   BarChart3,
   Briefcase,
-  Building2,
   CheckSquare,
   ClipboardCheck,
   LayoutDashboard,
@@ -16,7 +15,6 @@ import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminAssessments } from './AdminAssessments';
-import { AdminColleges } from './AdminColleges';
 import { AdminDashboard } from './AdminDashboard';
 import { AdminJobApprovals } from './AdminJobApprovals';
 import { AdminRecruiters } from './AdminRecruiters';
@@ -46,7 +44,6 @@ export const AdminShell: React.FC = () => {
     { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
     { label: 'Users', to: '/admin/users', icon: Users },
     { label: 'Recruiters', to: '/admin/recruiters', icon: Briefcase },
-    { label: 'Colleges', to: '/admin/colleges', icon: Building2 },
     { label: 'Job Approvals', to: '/admin/approvals', icon: CheckSquare, badge: pendingCount },
     { label: 'Assessments', to: '/admin/assessments', icon: ClipboardCheck },
     { label: 'Analytics', to: '/admin/analytics', icon: BarChart3 },
@@ -59,7 +56,6 @@ export const AdminShell: React.FC = () => {
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="recruiters" element={<AdminRecruiters />} />
-        <Route path="colleges" element={<AdminColleges />} />
         <Route path="approvals" element={<AdminJobApprovals />} />
         <Route path="assessments" element={<AdminAssessments />} />
         <Route path="analytics" element={<AdminAnalytics />} />
