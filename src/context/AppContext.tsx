@@ -772,7 +772,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (document.visibilityState !== 'visible') return;
       const isCampus = session.role === 'college' || session.role === 'admin';
       const isStudent = session.role === 'student';
-      const tasks: Promise<any>[] = [
+      const tasks: PromiseLike<any>[] = [
         supabase.from('applications').select('*, students(*, colleges(name))').order('applied_at', { ascending: false }),
         supabase.from('notifications').select('*').eq('recipient_profile_id', session.userId).order('created_at', { ascending: false }),
       ];
