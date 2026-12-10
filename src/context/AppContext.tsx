@@ -106,7 +106,8 @@ interface AppContextValue extends StoredState {
   activeCompany: CompanyRecord;
   activeCollege: CollegeRecord;
   updateStudentProfile: (studentId: string, patch: Partial<StudentRecord>) => void;
-  updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;\n  updateCollegeProfile: (patch: Partial<CollegeRecord>) => Promise<boolean>;
+  updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;
+  updateCollegeProfile: (patch: Partial<CollegeRecord>) => Promise<boolean>;
   createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
   updateJob: (jobId: string, patch: Partial<JobListing>) => Promise<boolean>;
   deleteJob: (jobId: string) => Promise<boolean>;
