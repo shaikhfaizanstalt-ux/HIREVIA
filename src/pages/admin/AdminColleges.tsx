@@ -20,7 +20,7 @@ export const AdminColleges: React.FC = () => {
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">College Directory</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Maintain recognised college names and verify institution records submitted by students. Colleges do not have accounts or workspaces.
+          Review and verify the recognised college names used in student profiles. Colleges do not have accounts or workspaces.
         </p>
       </div>
 
