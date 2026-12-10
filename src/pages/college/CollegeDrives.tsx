@@ -37,8 +37,18 @@ export const CollegeDrives: React.FC = () => {
 
   const handleCreateDrive = async (e: React.FormEvent) => {
     e.preventDefault();
+    const today = new Date().toISOString().slice(0, 10);
+    const minimumCgpa = Number(minCgpa);
     if (!title.trim() || selectedCompanies.length === 0 || selectedDepts.length === 0) {
       pushToast('Enter a drive title and select at least one company and department.', 'error');
+      return;
+    }
+    if (!driveDate || driveDate < today) {
+      pushToast('Choose a placement-drive date that is today or later.', 'error');
+      return;
+    }
+    if (!Number.isFinite(minimumCgpa) || minimumCgpa < 0 || minimumCgpa > 10) {
+      pushToast('Minimum CGPA must be between 0 and 10.', 'error');
       return;
     }
     setIsCreating(true);
@@ -48,7 +58,7 @@ export const CollegeDrives: React.FC = () => {
       driveDate,
       companyIds: selectedCompanies,
       eligibleDepartments: selectedDepts,
-      minCgpa: Number(minCgpa) || 7.0,
+      minCgpa: minimumCgpa,
       status: 'Upcoming',
       description: description.trim() || 'Campus recruitment drive organized via Hirevia.',
     });
@@ -85,7 +95,7 @@ export const CollegeDrives: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {drives.map((drv) => {
+        {drives.filter((drv) => drv.collegeId === activeCollege.id).map((drv) => {
           const participating = companies.filter((c) => drv.companyIds.includes(c.id));
           const relatedJobIds = new Set(
             jobs.filter((j) => drv.companyIds.includes(j.companyId)).map((j) => j.id)
