@@ -11,7 +11,7 @@ export async function signInWithPassword(email: string, password: string) {
 }
 
 export async function registerWithPassword(input: {
-  role: 'student' | 'recruiter' | 'college';
+  role: 'student' | 'recruiter';
   name: string;
   email: string;
   password: string;
