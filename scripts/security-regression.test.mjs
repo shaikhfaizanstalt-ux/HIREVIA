@@ -166,12 +166,12 @@ test('college coordinators can edit institution profile fields without changing 
   const shell = await readFile(new URL('../src/pages/college/CollegeShell.tsx', import.meta.url), 'utf8');
   const profile = await readFile(new URL('../src/pages/college/CollegeProfileSettings.tsx', import.meta.url), 'utf8');
   const sql = await migration('0001_initial_schema.sql');
-  assert.match(service, /updateowncollegeprofile/);
-  assert.match(service, /\.eq\('id', collegeid\)/);
-  assert.match(context, /session\?\.role !== 'college'/);
-  assert.match(context, /updateowncollegeprofile\(livecollege\.id, dbpatch\)/);
-  assert.match(shell, /collegeprofilesettings/);
-  assert.match(profile, /save college profile/i);
+  assert.match(service.toLowerCase(), /updateowncollegeprofile/);
+  assert.match(service.toLowerCase(), /\.eq\('id', collegeid\)/);
+  assert.match(context.toLowerCase(), /session\?\.role !== 'college'/);
+  assert.match(context.toLowerCase(), /updateowncollegeprofile\(livecollege\.id, dbpatch\)/);
+  assert.match(shell.toLowerCase(), /collegeprofilesettings/);
+  assert.match(profile.toLowerCase(), /save college profile/);
   assert.match(sql, /create policy colleges_update_owner_or_admin/);
   assert.match(sql, /public\.is_college_owner\(id\) or public\.is_admin\(\)/);
 });
@@ -182,12 +182,12 @@ test('students can load only their institution placement drives and see eligibil
   const shell = await readFile(new URL('../src/pages/student/StudentShell.tsx', import.meta.url), 'utf8');
   const sql = await migration('0001_initial_schema.sql');
   const notifications = await migration('20261209070000_honor_drive_eligibility_in_notifications.sql');
-  assert.match(context, /if \(isstudent\) \{ add\('drives'/);
-  assert.match(studentPage, /drive\.collegeid === activestudent\.collegeid/);
-  assert.match(studentPage, /eligiblefordrives/);
-  assert.match(studentPage, /drive\.eligibledepartments\.includes/);
-  assert.match(studentPage, /activestudent\.cgpa < drive\.mincgpa/);
-  assert.match(shell, /studentplacementdrives/);
+  assert.match(context.toLowerCase(), /if \(isstudent\) \{[\s\S]*?add\('drives'/);
+  assert.match(studentPage.toLowerCase(), /drive\.collegeid === activestudent\.collegeid/);
+  assert.match(studentPage.toLowerCase(), /eligiblefordrives/);
+  assert.match(studentPage.toLowerCase(), /drive\.eligibledepartments\.includes/);
+  assert.match(studentPage.toLowerCase(), /activestudent\.cgpa < drive\.mincgpa/);
+  assert.match(shell.toLowerCase(), /studentplacementdrives/);
   assert.match(sql, /s\.college_id = placement_drives\.college_id/);
   assert.match(notifications, /s\.eligible_for_drives = true/);
 });
@@ -195,12 +195,12 @@ test('students can load only their institution placement drives and see eligibil
 test('college dashboard and reports use institution cohort data instead of seeded demo analytics', async () => {
   const dashboard = await readFile(new URL('../src/pages/college/CollegeDashboard.tsx', import.meta.url), 'utf8');
   const reports = await readFile(new URL('../src/pages/college/CollegeReports.tsx', import.meta.url), 'utf8');
-  assert.match(dashboard, /cohortapplications/);
-  assert.match(dashboard, /monthlyplacementseries/);
-  assert.match(dashboard, /collegeDrives\.map/);
+  assert.match(dashboard.toLowerCase(), /cohortapplications/);
+  assert.match(dashboard.toLowerCase(), /monthlyplacementseries/);
+  assert.match(dashboard.toLowerCase(), /collegedrives\.map/);
   assert.doesNotMatch(dashboard, /MONTHLY_PLACEMENT_SERIES/);
-  assert.match(reports, /collegestudentids/);
-  assert.match(reports, /collegeapplications/);
+  assert.match(reports.toLowerCase(), /collegestudentids/);
+  assert.match(reports.toLowerCase(), /collegeapplications/);
   assert.doesNotMatch(reports, /MONTHLY_PLACEMENT_SERIES/);
 });
 
