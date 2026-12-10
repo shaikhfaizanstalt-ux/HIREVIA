@@ -26,7 +26,7 @@ import { supabase } from '../lib/supabase';
 import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
 import { updateOwnStudentProfile } from '../services/studentService';
 import { updateOwnCompanyProfile } from '../services/companyService';
-import { createCollegePlacementDrive } from '../services/collegeService';
+import { createCollegePlacementDrive, updateOwnCollegeProfile } from '../services/collegeService';
 import { createRecruiterJob, updateRecruiterJob, closeRecruiterJob } from '../services/jobService';
 import { createStudentApplication, updateApplicationRecord, withdrawStudentApplication } from '../services/applicationService';
 import { submitStudentAssessment, setAssessmentVisibility, publishAssessment } from '../services/assessmentService';
@@ -106,7 +106,7 @@ interface AppContextValue extends StoredState {
   activeCompany: CompanyRecord;
   activeCollege: CollegeRecord;
   updateStudentProfile: (studentId: string, patch: Partial<StudentRecord>) => void;
-  updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;
+  updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;\n  updateCollegeProfile: (patch: Partial<CollegeRecord>) => Promise<boolean>;
   createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
   updateJob: (jobId: string, patch: Partial<JobListing>) => Promise<boolean>;
   deleteJob: (jobId: string) => Promise<boolean>;
@@ -947,6 +947,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     pushToast('Company profile updated.');
     return true;
+  };
+
+  const updateCollegeProfile = async (patch: Partial<CollegeRecord>): Promise<boolean> => {
+    if (session?.role !== 'college' || !liveCollege || liveCollege.id !== activeCollege.id) {
+      pushToast('Only the signed-in college coordinator can update this institution profile.', 'error');
+      return false;
+    }
+
+    const dbPatch: Database['public']['Tables']['colleges']['Update'] = {};
+    if (patch.name !== undefined) dbPatch.name = patch.name;
+    if (patch.shortName !== undefined) dbPatch.short_name = patch.shortName;
+    if (patch.location !== undefined) dbPatch.location = patch.location;
+    if (patch.coordinatorName !== undefined) dbPatch.coordinator_name = patch.coordinatorName;
+    if (patch.coordinatorEmail !== undefined) dbPatch.coordinator_email = patch.coordinatorEmail;
+    if (patch.establishedYear !== undefined) dbPatch.established_year = patch.establishedYear;
+    if (patch.departments !== undefined) dbPatch.departments = patch.departments;
+
+    try {
+      const row = await updateOwnCollegeProfile(liveCollege.id, dbPatch);
+      const saved: CollegeRecord = {
+        id: row.id,
+        name: row.name,
+        shortName: row.short_name,
+        location: row.location,
+        coordinatorName: row.coordinator_name || '',
+        coordinatorEmail: row.coordinator_email || '',
+        establishedYear: row.established_year || 0,
+        departments: row.departments || [],
+        verified: row.verified,
+        accountStatus: row.account_status as AccountStatus,
+      };
+      setLiveCollege(saved);
+      setState((prev) => ({
+        ...prev,
+        colleges: prev.colleges.map((college) => college.id === saved.id ? saved : college),
+      }));
+      if (patch.coordinatorName !== undefined) {
+        const { error: profileError } = await supabase.from('profiles')
+          .update({ full_name: patch.coordinatorName, updated_at: new Date().toISOString() })
+          .eq('id', session.userId);
+        if (profileError) {
+          pushToast('College details saved, but the account display name could not be synchronized: ' + profileError.message, 'error');
+        } else {
+          setSession((current) => current ? { ...current, name: patch.coordinatorName! } : current);
+        }
+      }
+      return true;
+    } catch (error) {
+      pushToast('College profile was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+      return false;
+    }
   };
 
   const createJob = async (job: Omit<JobListing, 'id' | 'postedAt'>): Promise<boolean> => {
