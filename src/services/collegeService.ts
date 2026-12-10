@@ -19,10 +19,3 @@ export async function listVerifiedColleges(): Promise<CollegeDirectoryEntry[]> {
   if (error) throw error;
   return data || [];
 }
-
-export async function createCollegePlacementDrive(input: Database['public']['Tables']['placement_drives']['Insert']) {
-  const { data, error } = await supabase.from('placement_drives')
-    .insert(input).select('*').single();
-  if (error) throw error;
-  return data;
-}
