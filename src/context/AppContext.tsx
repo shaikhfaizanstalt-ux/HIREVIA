@@ -1751,6 +1751,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pushToast('Your college record is still loading or unavailable.', 'error');
       return false;
     }
+    if (session.role === 'college' && patch.department !== undefined && !liveCollege?.departments.includes(patch.department.trim())) {
+      pushToast('Choose a department listed in your institution profile.', 'error');
+      return false;
+    }
     if (patch.cgpa !== undefined && (!Number.isFinite(patch.cgpa) || patch.cgpa < 0 || patch.cgpa > 10)) {
       pushToast('CGPA must be between 0 and 10.', 'error');
       return false;
