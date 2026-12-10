@@ -66,11 +66,6 @@ const supportingWorkspaces = [
     title: 'Recruiters',
     description: 'Manage an organisation profile, publish opportunities and review applications from a dedicated workspace.',
   },
-  {
-    icon: ShieldCheck,
-    title: 'Platform administration',
-    description: 'Review organisation verification and job submissions through role-restricted administrative tools.',
-  },
 ];
 
 export const LandingPage: React.FC = () => {
@@ -228,10 +223,10 @@ export const LandingPage: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mb-10">
               <p className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>Connected career workflows</p>
-              <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight mt-2">More than preparation, when you need it</h2>
+              <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight mt-2">From practice to opportunity</h2>
               <p className="text-sm sm:text-base mt-3 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>When you're ready to explore opportunities, recruiters can publish openings and review applications through a separate workspace. Interview preparation remains the core of HireVia.</p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 max-w-xl gap-5">
               {supportingWorkspaces.map(({ icon: Icon, title, description }) => (
                 <article key={title} className="rounded-xl border p-6" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: 'var(--shadow-card)' }}>
                   <Icon className="w-6 h-6" style={{ color: 'var(--accent-primary)' }} />
