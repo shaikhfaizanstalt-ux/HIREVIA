@@ -281,8 +281,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else if (collegeRows) {
         setState(prev => ({ ...prev, colleges: collegeRows.map(row => ({
           id: row.id, name: row.name, shortName: row.short_name, location: row.location,
-          coordinatorName: row.coordinator_name || '', coordinatorEmail: row.coordinator_email || '',
-          establishedYear: row.established_year || 0, departments: row.departments || [],
+          departments: row.departments || [],
           verified: row.verified, accountStatus: row.account_status as AccountStatus,
         })) }));
       }
