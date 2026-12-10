@@ -313,7 +313,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .select('id, role, full_name, email, account_status')
         .eq('id', user.id)
         .maybeSingle();
-      }
 
       if (!active) return;
       if (error || !data) {
@@ -406,7 +405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             accountStatus: row.account_status as AccountStatus,
           });
         }
-      
+      }
 
       if (!active) return;
       setSession({
