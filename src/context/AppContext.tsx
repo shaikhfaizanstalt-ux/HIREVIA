@@ -302,14 +302,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setAuthReady(true);
           setLiveStudent(null);
           setLiveCompany(null);
-          setLiveCollege(null);
           setState(DEFAULT_STATE);
         }
         return;
       }
       setLiveStudent(null);
       setLiveCompany(null);
-      setLiveCollege(null);
       const { data, error } = await supabase
         .from('profiles')
         .select('id, role, full_name, email, account_status')
@@ -481,7 +479,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [session?.role, session?.userId]);
 
   // Load applications and the linked applicant profiles for the signed-in workspace.
-  // The database RLS policies scope these rows to the current student, recruiter, college, or admin.
+  // The database RLS policies scope these rows to the current student, recruiter, or admin.
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
@@ -544,7 +542,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       applications: [],
       assessments: [],
       attempts: [],
-      drives: [],
       notifications: [],
       reports: [],
       activities: [],
@@ -618,16 +615,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recruiterEmail: row.recruiter_email, verified: row.verified,
             accountStatus: row.account_status as AccountStatus,
           }));
-        }
-        if (loaded.drives) {
-          next.drives = loaded.drives.map((row: any) => ({
-            id: row.id, collegeId: row.college_id, title: row.title, driveDate: row.drive_date,
-            companyIds: row.company_ids || [], eligibleDepartments: row.eligible_departments || [],
-            minCgpa: Number(row.min_cgpa || 0), status: row.status,
-            registeredStudentIds: row.registered_student_ids || [],
-            shortlistedCount: row.shortlisted_count || 0, selectedCount: row.selected_count || 0,
-            description: row.description || '',
-          }));
+        }));
         }
         if (loaded.assessments) {
           next.assessments = loaded.assessments.map((row: any) => ({
@@ -767,15 +755,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           recruiterEmail: session.email, verified: false, accountStatus: 'Active',
         }
       : state.companies.find((company) => company.id === state.activeCompanyId) || state.companies[0] || EMPTY_COMPANY;
-  const activeCollege: CollegeRecord =
-    session?.role === 'college'
-      ? liveCollege || {
-          id: session.userId, name: '', shortName: '', location: '',
-          coordinatorName: session.name, coordinatorEmail: session.email,
-          establishedYear: 0, departments: [], verified: false, accountStatus: 'Active',
-        }
-      : state.colleges.find((college) => college.id === state.activeCollegeId) || state.colleges[0] || EMPTY_COLLEGE;
-
   const appendActivity = (actor: string, role: UserRole, action: string, prev: StoredState): PlatformActivity[] => [
     {
       id: `act-${Date.now()}`,
@@ -1053,12 +1032,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const message = 'Complete your student profile before applying to a job.';
         pushToast(message, 'error');
         return { ok: false, message };
-      }
-      if (liveStudent.accountStatus !== 'Active' || !liveStudent.collegeId) {
-        const message = 'Your student account must have an active college-linked profile before applying.';
-        pushToast(message, 'error');
-        return { ok: false, message };
-      }
+      }        if (liveStudent.accountStatus !== 'Active') {
+          const message = 'Your student account is inactive.';
       if (!job.isActive || job.approvalStatus !== 'Approved' || job.deadline < new Date().toISOString().slice(0, 10)) {
         const message = 'This job is no longer accepting applications.';
         pushToast(message, 'error');
@@ -1405,45 +1380,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
     pushToast(`Assessment "${created.title}" added.`);
     return true;
-  };
-
-  const createPlacementDrive: AppContextValue['createPlacementDrive'] = async (drive) => {
-    if (session) {
-      if (session.role !== 'college' || !liveCollege || liveCollege.id !== drive.collegeId) {
-        pushToast('Only the signed-in college can create its placement drives.', 'error');
-        return false;
-      }
-      let data;
-      try {
-        data = await createCollegePlacementDrive({
-          college_id: liveCollege.id,
-          title: drive.title,
-          drive_date: drive.driveDate,
-          company_ids: drive.companyIds,
-          eligible_departments: drive.eligibleDepartments,
-          min_cgpa: drive.minCgpa,
-          status: drive.status,
-          description: drive.description,
-        });
-      } catch (error) {
-        pushToast('Placement drive was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
-        return false;
-      }
-      const created: PlacementDrive = {
-        id: data.id,
-        collegeId: data.college_id,
-        title: data.title,
-        driveDate: data.drive_date,
-        companyIds: data.company_ids || [],
-        eligibleDepartments: data.eligible_departments || [],
-        minCgpa: Number(data.min_cgpa),
-        status: data.status as PlacementDrive['status'],
-        registeredStudentIds: data.registered_student_ids || [],
-        shortlistedCount: data.shortlisted_count || 0,
-        selectedCount: data.selected_count || 0,
-        description: data.description || '',
-      };
-      setState((prev) => ({ ...prev, drives: [created, ...prev.drives] }));
+  };      setState((prev) => ({ ...prev, drives: [created, ...prev.drives] }));
       pushToast('Placement drive created and saved to HireVia.');
       return true;
     }
@@ -1555,8 +1492,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const setAccountStatus = async (
-    entity: 'student' | 'company' | 'college',
+  const setAccountStatus = async (    entity: 'student' | 'company',
     id: string,
     accountStatus: AccountStatus
   ) => {
