@@ -1110,14 +1110,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, message };
       }
 
+      // Re-check the authoritative database values immediately before inserting.
+      // The UI can be stale; the database policy remains the final eligibility guard.
+      const [{ data: verifiedStudent, error: studentCheckError }, { data: currentJob, error: jobCheckError }] = await Promise.all([
+        supabase.from('students').select('cgpa, college_id, account_status').eq('id', liveStudent.id).maybeSingle(),
+        supabase.from('jobs').select('min_cgpa, approval_status, is_active, deadline').eq('id', jobId).maybeSingle(),
+      ]);
+      if (studentCheckError || jobCheckError) {
+        const message = 'We could not verify your saved academic record and job requirements. Please refresh and try again.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      if (!verifiedStudent || verifiedStudent.cgpa === null) {
+        const message = 'Your verified CGPA is missing from your saved student record. Please ask your college coordinator to update it before applying.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      if (!currentJob || currentJob.approval_status !== 'Approved' || !currentJob.is_active || currentJob.deadline < new Date().toISOString().slice(0, 10)) {
+        const message = 'This job is no longer accepting applications.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      const verifiedCgpa = Number(verifiedStudent.cgpa);
+      const requiredCgpa = Number(currentJob.min_cgpa);
+      if (verifiedCgpa < requiredCgpa) {
+        const message = `Your verified CGPA (${verifiedCgpa.toFixed(2)}) does not meet this job's minimum requirement of ${requiredCgpa.toFixed(2)}.`;
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+
       let data;
       try {
         data = await createStudentApplication(liveStudent.id, jobId, coverNote);
       } catch (error) {
-        const message = (error as { code?: string })?.code === '23505'
+        const dbError = (typeof error === 'object' && error !== null ? error : {}) as {
+          code?: string; message?: string; details?: string; hint?: string;
+        };
+        const message = dbError.code === '23505'
           ? 'You have already applied to this opportunity.'
-          : 'Could not submit your application: ' + (error instanceof Error ? error.message : 'Unknown error');
-        pushToast(message, 'error');
+          : dbError.code === '42501'
+            ? 'The application was blocked by the eligibility or account-permission checks. Refresh your profile and contact your college coordinator if your verified details are correct.'
+            : dbError.message || dbError.details || dbError.hint || (error instanceof Error ? error.message : 'An unexpected database error occurred.');
+        pushToast('Could not submit your application: ' + message, 'error');
         return { ok: false, message };
       }
 
