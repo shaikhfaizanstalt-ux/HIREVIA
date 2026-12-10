@@ -1,14 +1,14 @@
 # HireVia
 
-**A connected campus hiring platform for students, recruiters, and college placement teams.**
+**An interview preparation platform that helps freshers practise, assess their skills, and build confidence before job interviews.**
 
 🌐 **Live website:** https://hirevia-new.vercel.app
 
-HireVia brings three campus-hiring roles into separate, connected workspaces:
+HireVia is built around interview readiness. Students are the primary users; recruiter and administrator workspaces support the journey without turning the product into a placement-management system.
 
-- **Students** — build a profile, explore opportunities, and use career-preparation tools.
-- **Recruiters** — register a company, manage job listings, and review applicants.
-- **College placement teams** — coordinate placement activity and access relevant reports.
+- **Students** — practise technical, HR, aptitude and programming questions; take assessments; bookmark questions; track preparation progress; and manage a profile and resume.
+- **Recruiters** — manage a company profile, publish job opportunities, and review applications.
+- **Administrators** — manage users, recruiter verification, job approvals, assessments, and platform operations.
 
 ## Project status
 
@@ -43,4 +43,4 @@ Configure the required Supabase environment variables using the names documented
 
 ## Important
 
-The GitHub repository is private. People need repository access to view its source code. The live website above is the public-facing product link.
+The repository contains the source code for the HireVia web application. The live website above is the public-facing product link.
