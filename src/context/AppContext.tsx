@@ -616,7 +616,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recruiterEmail: row.recruiter_email, verified: row.verified,
             accountStatus: row.account_status as AccountStatus,
           }));
-        }));
         }
         if (loaded.assessments) {
           next.assessments = loaded.assessments.map((row: any) => ({
