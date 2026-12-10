@@ -3,6 +3,15 @@ import { Edit3, Plus, Trash2, X } from 'lucide-react';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { useApp } from '../../context/AppContext';
 import { JobListing, JobType, WorkMode } from '../../types';
+const syncEligibilityMinimumCgpa = (criteria: string, minCgpa: number): string => {
+  const minimumLabel = `Min CGPA ${minCgpa.toFixed(1)}`;
+  const existing = criteria.trim();
+  const cgpaPattern = /(?:minimum|min(?:imum)?)\\s*cgpa\\s*[:≥>=]*\\s*\\d+(?:\\.\\d+)?/i;
+  return cgpaPattern.test(existing)
+    ? existing.replace(cgpaPattern, minimumLabel)
+    : [existing, minimumLabel].filter(Boolean).join(' · ');
+};
+
 
 export const RecruiterManageJobs: React.FC = () => {
   const { activeCompany, jobs, applications, createJob, updateJob, deleteJob, pushToast, session } = useApp();
@@ -77,6 +86,13 @@ export const RecruiterManageJobs: React.FC = () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const parsedMinCgpa = Number(minCgpa);
+    if (minCgpa.trim() === '' || !Number.isFinite(parsedMinCgpa) || parsedMinCgpa < 0 || parsedMinCgpa > 10) {
+      pushToast('Minimum CGPA must be a number between 0 and 10.', 'error');
+      return;
+    }
+    const syncedEligibilityCriteria = syncEligibilityMinimumCgpa(eligibilityCriteria, parsedMinCgpa);
+
     const saved = editingJob
       ? await updateJob(editingJob.id, {
           title: title.trim(),
@@ -85,8 +101,8 @@ export const RecruiterManageJobs: React.FC = () => {
           location: location.trim(),
           compensation: compensation.trim(),
           requiredSkills: parsedSkills,
-          minCgpa: Number(minCgpa) || 7.0,
-          eligibilityCriteria: eligibilityCriteria.trim(),
+          minCgpa: parsedMinCgpa,
+          eligibilityCriteria: syncedEligibilityCriteria,
           deadline,
           description: description.trim(),
         })
@@ -100,8 +116,8 @@ export const RecruiterManageJobs: React.FC = () => {
           location: location.trim(),
           compensation: compensation.trim(),
           requiredSkills: parsedSkills,
-          eligibilityCriteria: eligibilityCriteria.trim(),
-          minCgpa: Number(minCgpa) || 7.0,
+          eligibilityCriteria: syncedEligibilityCriteria,
+          minCgpa: parsedMinCgpa,
           deadline,
           description: description.trim(),
           responsibilities: [
