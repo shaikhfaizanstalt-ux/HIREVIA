@@ -313,6 +313,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .select('id, role, full_name, email, account_status')
         .eq('id', user.id)
         .maybeSingle();
+      }
+
       if (!active) return;
       if (error || !data) {
         setSession(null);
