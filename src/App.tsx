@@ -13,7 +13,6 @@ const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ defau
 const AuthCallbackPage = lazy(() => import('./pages/AuthCallbackPage').then((module) => ({ default: module.AuthCallbackPage })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then((module) => ({ default: module.LandingPage })));
 const AdminShell = lazy(() => import('./pages/admin/AdminShell').then((module) => ({ default: module.AdminShell })));
-const CollegeShell = lazy(() => import('./pages/college/CollegeShell').then((module) => ({ default: module.CollegeShell })));
 const RecruiterShell = lazy(() => import('./pages/recruiter/RecruiterShell').then((module) => ({ default: module.RecruiterShell })));
 const StudentShell = lazy(() => import('./pages/student/StudentShell').then((module) => ({ default: module.StudentShell })));
 const OwnerShell = lazy(() => import('./pages/owner/OwnerShell').then((module) => ({ default: module.OwnerShell })));
@@ -52,7 +51,6 @@ export default function App() {
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route path="/student/*" element={<ProtectedRoute roles={["student"]}><StudentShell /></ProtectedRoute>} />
             <Route path="/recruiter/*" element={<ProtectedRoute roles={["recruiter"]}><RecruiterShell /></ProtectedRoute>} />
-            <Route path="/college/*" element={<ProtectedRoute roles={["college"]}><CollegeShell /></ProtectedRoute>} />
             <Route path="/admin/*" element={<ProtectedRoute roles={["admin"]}><AdminShell /></ProtectedRoute>} />
             <Route path="/owner/*" element={<OwnerShell />} />
             <Route path="*" element={<Navigate to="/" replace />} />
