@@ -189,7 +189,7 @@ test('students can load only their institution placement drives and see eligibil
   assert.match(studentPage.toLowerCase(), /activestudent\.cgpa < drive\.mincgpa/);
   assert.match(shell.toLowerCase(), /studentplacementdrives/);
   assert.match(sql, /s\.college_id = placement_drives\.college_id/);
-  assert.match(notifications, /s\.eligible_for_drives = true/);
+  assert.match(notifications, /s\.eligible_for_drives is true/);
 });
 
 test('college dashboard and reports use institution cohort data instead of seeded demo analytics', async () => {
