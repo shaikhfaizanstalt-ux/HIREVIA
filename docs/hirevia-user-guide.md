@@ -57,7 +57,7 @@ Handle candidate information confidentially.
 
 ## 3. Administrators
 
-Administrators use their assigned account to manage users, recruiter verification, job approvals, assessments, reports, and platform settings. Admin accounts are provisioned by platform governance and are not created through public registration.
+Administrators use their assigned account to manage users, recruiter verification, job approvals, assessments, reports, and platform settings. Use **College Directory** to review the recognised institution names and verify or revoke verification for entries used in student profiles. Colleges do not have accounts or separate workspaces. Admin accounts are provisioned by platform governance and are not created through public registration.
 
 ## 4. Help and responsible use
 
