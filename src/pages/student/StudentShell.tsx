@@ -2,6 +2,7 @@ import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import {
   Bell,
+  CalendarDays,
   Briefcase,
   ClipboardCheck,
   BookOpen,
@@ -19,6 +20,7 @@ import { StudentDashboard } from './StudentDashboard';
 import { StudentJobs } from './StudentJobs';
 import { StudentInterviewPrep } from './StudentInterviewPrep';
 import { StudentNotifications } from './StudentNotifications';
+import { StudentPlacementDrives } from './StudentPlacementDrives';
 import { StudentProfile } from './StudentProfile';
 
 export const StudentShell: React.FC = () => {
@@ -31,6 +33,7 @@ export const StudentShell: React.FC = () => {
     { label: 'Dashboard', to: '/student', icon: LayoutDashboard },
     { label: 'My Profile', to: '/student/profile', icon: User },
     { label: 'Find Jobs', to: '/student/jobs', icon: Briefcase },
+    { label: 'Campus Drives', to: '/student/drives', icon: CalendarDays },
     { label: 'My Applications', to: '/student/applications', icon: FileCheck2 },
     { label: 'Assessments', to: '/student/assessments', icon: ClipboardCheck },
     { label: 'Interview Prep', to: '/student/interview-prep', icon: BookOpen },
@@ -44,6 +47,7 @@ export const StudentShell: React.FC = () => {
         <Route index element={<StudentDashboard />} />
         <Route path="profile" element={<StudentProfile />} />
         <Route path="jobs" element={<StudentJobs />} />
+        <Route path="drives" element={<StudentPlacementDrives />} />
         <Route path="applications" element={<StudentApplications />} />
         <Route path="assessments" element={<StudentAssessments />} />
         <Route path="interview-prep" element={<StudentInterviewPrep />} />

@@ -26,7 +26,7 @@ import { supabase } from '../lib/supabase';
 import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
 import { updateOwnStudentProfile } from '../services/studentService';
 import { updateOwnCompanyProfile } from '../services/companyService';
-import { createCollegePlacementDrive } from '../services/collegeService';
+import { createCollegePlacementDrive, updateOwnCollegeProfile } from '../services/collegeService';
 import { createRecruiterJob, updateRecruiterJob, closeRecruiterJob } from '../services/jobService';
 import { createStudentApplication, updateApplicationRecord, withdrawStudentApplication } from '../services/applicationService';
 import { submitStudentAssessment, setAssessmentVisibility, publishAssessment } from '../services/assessmentService';
@@ -107,6 +107,7 @@ interface AppContextValue extends StoredState {
   activeCollege: CollegeRecord;
   updateStudentProfile: (studentId: string, patch: Partial<StudentRecord>) => void;
   updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;
+  updateCollegeProfile: (patch: Partial<CollegeRecord>) => Promise<boolean>;
   createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
   updateJob: (jobId: string, patch: Partial<JobListing>) => Promise<boolean>;
   deleteJob: (jobId: string) => Promise<boolean>;
@@ -601,8 +602,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (shouldLoadCampusRecords) {
         add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
         add('companies', supabase.from('companies').select('*').order('created_at', { ascending: false }));
-        if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
       }
+      // Students can see only drives belonging to their own institution (RLS),
+      // and only verified active companies are exposed by the companies policy.
+      if (isStudent) {
+        add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
+        add('companies', supabase.from('companies').select('*').eq('verified', true).eq('account_status', 'Active').order('name', { ascending: true }));
+      }
+      if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
       if (isStudent || isAdmin) {
         add('assessments', supabase.from('assessments').select(isStudent ? '*' : '*, assessment_questions(*)').order('created_at', { ascending: false }));
       }
@@ -755,6 +762,119 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.removeEventListener('focus', refreshNotifications);
     };
   }, [session?.userId]);
+
+  // Keep student, campus-drive, application, and notification views synchronized
+  // across sessions. Realtime is primary; focus/30-second refresh is the fallback.
+  useEffect(() => {
+    if (!session?.userId) return;
+    let cancelled = false;
+
+    const refreshSyncedData = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const isCampus = session.role === 'college' || session.role === 'admin';
+      const isStudent = session.role === 'student';
+      const tasks: PromiseLike<any>[] = [
+        supabase.from('applications').select('*, students(*, colleges(name))').order('applied_at', { ascending: false }),
+        supabase.from('notifications').select('*').eq('recipient_profile_id', session.userId).order('created_at', { ascending: false }),
+      ];
+      if (isCampus) tasks.push(supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
+      if (isStudent) tasks.push(supabase.from('students').select('*, colleges(name)').eq('profile_id', session.userId).maybeSingle());
+      if (isCampus || isStudent) tasks.push(supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
+
+      const results = await Promise.all(tasks);
+      if (cancelled) return;
+      const [applicationResult, notificationResult] = results;
+      if (!applicationResult.error && applicationResult.data) {
+        const rows = applicationResult.data as unknown as ApplicationRowWithStudent[];
+        const refreshedApps = rows.map(mapApplicationRow);
+        const applicantById = new Map<string, StudentRecord>();
+        rows.forEach((row) => {
+          if (row.students) applicantById.set(row.students.id, mapStudentRow(row.students));
+        });
+        setState((prev) => {
+          const studentsById = new Map(prev.students.map((student) => [student.id, student]));
+          applicantById.forEach((student, id) => studentsById.set(id, student));
+          return { ...prev, applications: refreshedApps, students: isCampus ? Array.from(studentsById.values()) : prev.students };
+        });
+      }
+      if (!notificationResult.error && notificationResult.data) {
+        setState((prev) => ({ ...prev, notifications: notificationResult.data.map((row: any) => ({
+          id: row.id, recipientRole: row.recipient_role as UserRole, title: row.title,
+          message: row.message, timestamp: row.created_at, read: row.read,
+          category: row.category as AppNotification['category'],
+        })) }));
+      }
+
+      let nextIndex = 2;
+      if (isCampus) {
+        const studentResult = results[nextIndex++];
+        if (!studentResult.error && studentResult.data) {
+          setState((prev) => ({ ...prev, students: studentResult.data.map((row: any) => mapStudentRow(row)) }));
+        }
+      }
+      if (isStudent) {
+        const studentResult = results[nextIndex++];
+        if (!studentResult.error && studentResult.data) {
+          const row = studentResult.data;
+          if (row) {
+            setLiveStudent({
+              id: row.id, profileId: row.profile_id || undefined,
+              name: row.name || session.name, email: row.email || session.email,
+              phone: row.phone || '', collegeId: row.college_id || '',
+              collegeName: row.colleges?.name || '', department: row.department || '',
+              graduationYear: row.graduation_year ?? 0, cgpa: Number(row.cgpa ?? 0),
+              avatarUrl: row.avatar_url || undefined, headline: row.headline || '',
+              bio: row.bio || '', education: Array.isArray(row.education) ? row.education as unknown as StudentRecord['education'] : [],
+              technicalSkills: row.technical_skills || [], softSkills: row.soft_skills || [],
+              resumeFileName: row.resume_file_name || '', resumeUpdatedAt: row.resume_updated_at || '',
+              placementStatus: (row.placement_status || 'Preparing') as StudentRecord['placementStatus'],
+              eligibleForDrives: row.eligible_for_drives ?? false,
+              accountStatus: (row.account_status || 'Active') as AccountStatus,
+              skillProgress: Array.isArray(row.skill_progress) ? row.skill_progress as StudentRecord['skillProgress'] : [],
+            });
+          }
+        }
+      }
+      if (isCampus || isStudent) {
+        const driveResult = results[nextIndex];
+        if (!driveResult.error && driveResult.data) {
+          setState((prev) => ({ ...prev, drives: driveResult.data.map((row: any) => ({
+            id: row.id, collegeId: row.college_id, title: row.title, driveDate: row.drive_date,
+            companyIds: row.company_ids || [], eligibleDepartments: row.eligible_departments || [],
+            minCgpa: Number(row.min_cgpa || 0), status: row.status,
+            registeredStudentIds: row.registered_student_ids || [],
+            shortlistedCount: row.shortlisted_count || 0, selectedCount: row.selected_count || 0,
+            description: row.description || '',
+          })) }));
+        }
+      }
+    };
+
+    void refreshSyncedData();
+    const channel = supabase.channel(`hirevia-sync-${session.userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'applications' }, () => { void refreshSyncedData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_profile_id=eq.${session.userId}` }, () => { void refreshSyncedData(); });
+
+    if (session.role === 'college' || session.role === 'admin') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => { void refreshSyncedData(); });
+    } else if (session.role === 'student') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'students', filter: `profile_id=eq.${session.userId}` }, () => { void refreshSyncedData(); });
+    }
+    if (session.role === 'college' || session.role === 'student' || session.role === 'admin') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'placement_drives' }, () => { void refreshSyncedData(); });
+    }
+    channel.subscribe();
+
+    const timer = window.setInterval(() => { void refreshSyncedData(); }, 30000);
+    const onFocus = () => { void refreshSyncedData(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [session?.role, session?.userId]);
 
   const toggleTheme = () => {
     setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -947,6 +1067,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     pushToast('Company profile updated.');
     return true;
+  };
+
+  const updateCollegeProfile = async (patch: Partial<CollegeRecord>): Promise<boolean> => {
+    if (session?.role !== 'college' || !liveCollege || liveCollege.id !== activeCollege.id) {
+      pushToast('Only the signed-in college coordinator can update this institution profile.', 'error');
+      return false;
+    }
+
+    const dbPatch: Database['public']['Tables']['colleges']['Update'] = {};
+    if (patch.name !== undefined) dbPatch.name = patch.name;
+    if (patch.shortName !== undefined) dbPatch.short_name = patch.shortName;
+    if (patch.location !== undefined) dbPatch.location = patch.location;
+    if (patch.coordinatorName !== undefined) dbPatch.coordinator_name = patch.coordinatorName;
+    if (patch.coordinatorEmail !== undefined) dbPatch.coordinator_email = patch.coordinatorEmail;
+    if (patch.establishedYear !== undefined) dbPatch.established_year = patch.establishedYear;
+    if (patch.departments !== undefined) dbPatch.departments = patch.departments;
+
+    try {
+      const row = await updateOwnCollegeProfile(liveCollege.id, dbPatch);
+      const saved: CollegeRecord = {
+        id: row.id,
+        name: row.name,
+        shortName: row.short_name,
+        location: row.location,
+        coordinatorName: row.coordinator_name || '',
+        coordinatorEmail: row.coordinator_email || '',
+        establishedYear: row.established_year || 0,
+        departments: row.departments || [],
+        verified: row.verified,
+        accountStatus: row.account_status as AccountStatus,
+      };
+      setLiveCollege(saved);
+      setState((prev) => ({
+        ...prev,
+        colleges: prev.colleges.map((college) => college.id === saved.id ? saved : college),
+      }));
+      if (patch.coordinatorName !== undefined) {
+        const { error: profileError } = await supabase.from('profiles')
+          .update({ full_name: patch.coordinatorName, updated_at: new Date().toISOString() })
+          .eq('id', session.userId);
+        if (profileError) {
+          pushToast('College details saved, but the account display name could not be synchronized: ' + profileError.message, 'error');
+        } else {
+          setSession((current) => current ? { ...current, name: patch.coordinatorName! } : current);
+        }
+      }
+      return true;
+    } catch (error) {
+      pushToast('College profile was not saved: ' + (error instanceof Error ? error.message : 'Unknown error'), 'error');
+      return false;
+    }
   };
 
   const createJob = async (job: Omit<JobListing, 'id' | 'postedAt'>): Promise<boolean> => {
@@ -1512,9 +1683,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only the college workspace or an administrator can change drive eligibility.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('students')
+      if (session.role === 'college' && !liveCollege?.id) {
+        pushToast('Your college workspace is not ready. Refresh and try again.', 'error');
+        return false;
+      }
+      const eligibilityUpdate = supabase.from('students')
         .update({ eligible_for_drives: nextEligible, updated_at: new Date().toISOString() })
-        .eq('id', studentId).select('id').maybeSingle();
+        .eq('id', studentId);
+      const { data, error } = session.role === 'college'
+        ? await eligibilityUpdate.eq('college_id', liveCollege!.id).select('id').maybeSingle()
+        : await eligibilityUpdate.select('id').maybeSingle();
       if (error || !data) {
         pushToast('Student eligibility was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
         return false;
@@ -1537,9 +1715,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only the college workspace or an administrator can update placement status.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('students')
+      if (session.role === 'college' && !liveCollege?.id) {
+        pushToast('Your college workspace is not ready. Refresh and try again.', 'error');
+        return false;
+      }
+      const placementUpdate = supabase.from('students')
         .update({ placement_status: placementStatus, updated_at: new Date().toISOString() })
-        .eq('id', studentId).select('id').maybeSingle();
+        .eq('id', studentId);
+      const { data, error } = session.role === 'college'
+        ? await placementUpdate.eq('college_id', liveCollege!.id).select('id').maybeSingle()
+        : await placementUpdate.select('id').maybeSingle();
       if (error || !data) {
         pushToast('Placement status was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
         return false;
@@ -1564,6 +1749,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (session.role === 'college' && !liveCollege?.id) {
       pushToast('Your college record is still loading or unavailable.', 'error');
+      return false;
+    }
+    if (session.role === 'college' && patch.department !== undefined && !liveCollege?.departments.includes(patch.department.trim())) {
+      pushToast('Choose a department listed in your institution profile.', 'error');
       return false;
     }
     if (patch.cgpa !== undefined && (!Number.isFinite(patch.cgpa) || patch.cgpa < 0 || patch.cgpa > 10)) {
@@ -1831,6 +2020,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeCollege,
         updateStudentProfile,
         updateCompanyProfile,
+        updateCollegeProfile,
         createJob,
         updateJob,
         deleteJob,

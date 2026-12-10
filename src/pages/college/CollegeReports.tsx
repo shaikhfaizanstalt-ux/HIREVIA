@@ -14,14 +14,18 @@ import {
   YAxis,
 } from 'recharts';
 import { useApp } from '../../context/AppContext';
-import { MONTHLY_PLACEMENT_SERIES } from '../../data/mockData';
 
 export const CollegeReports: React.FC = () => {
-  const { students, companies, jobs, applications, theme } = useApp();
+  const { activeCollege, students, companies, jobs, applications, theme } = useApp();
+  // The database RLS scopes college accounts; this second filter keeps report
+  // calculations institution-bound even if a future data loader is broadened.
+  const collegeStudents = students.filter((student) => student.collegeId === activeCollege.id);
+  const collegeStudentIds = new Set(collegeStudents.map((student) => student.id));
+  const collegeApplications = applications.filter((application) => collegeStudentIds.has(application.studentId));
 
   // 1. Department-wise placements
   const deptMap = new Map<string, { placed: number; total: number }>();
-  students.forEach((s) => {
+  collegeStudents.forEach((s) => {
     const prev = deptMap.get(s.department) || { placed: 0, total: 0 };
     deptMap.set(s.department, {
       placed: prev.placed + (s.placementStatus === 'Placed' ? 1 : 0),
@@ -37,7 +41,7 @@ export const CollegeReports: React.FC = () => {
   // 2. Company-wise hiring
   const companyHiringData = companies.map((c) => {
     const cJobIds = new Set(jobs.filter((j) => j.companyId === c.id).map((j) => j.id));
-    const cApps = applications.filter((a) => cJobIds.has(a.jobId));
+    const cApps = collegeApplications.filter((a) => cJobIds.has(a.jobId));
     return {
       company: c.name.split(' ')[0],
       shortlisted: cApps.filter(
@@ -51,17 +55,35 @@ export const CollegeReports: React.FC = () => {
   const statusPieData = [
     {
       name: 'Placed',
-      value: students.filter((s) => s.placementStatus === 'Placed').length,
+      value: collegeStudents.filter((s) => s.placementStatus === 'Placed').length,
     },
     {
       name: 'Interviewing',
-      value: students.filter((s) => s.placementStatus === 'Interviewing').length,
+      value: collegeStudents.filter((s) => s.placementStatus === 'Interviewing').length,
     },
     {
       name: 'Preparing',
-      value: students.filter((s) => s.placementStatus === 'Preparing').length,
+      value: collegeStudents.filter((s) => s.placementStatus === 'Preparing').length,
     },
   ];
+
+  // 2. Real monthly application activity (no seeded demo chart values).
+  const monthlyPlacementSeries = Array.from({ length: 6 }, (_, index) => {
+    const monthDate = new Date();
+    monthDate.setDate(1);
+    monthDate.setMonth(monthDate.getMonth() - (5 - index));
+    const year = monthDate.getFullYear();
+    const month = monthDate.getMonth();
+    const monthApplications = collegeApplications.filter((application) => {
+      const applied = new Date(application.appliedAt);
+      return applied.getFullYear() === year && applied.getMonth() === month;
+    });
+    return {
+      month: monthDate.toLocaleDateString(undefined, { month: 'short' }),
+      applications: monthApplications.length,
+      offers: monthApplications.filter((application) => application.status === 'Selected' || application.status === 'Accepted').length,
+    };
+  });
 
   const palette =
     theme === 'dark'
@@ -75,7 +97,7 @@ export const CollegeReports: React.FC = () => {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Placement Analytics & Reports</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Department-wise outcomes, monthly placement activity, company hiring volume, and student readiness breakdown.
+          Institution-only outcomes, monthly application activity, company hiring volume, and student readiness breakdown.
         </p>
       </div>
 
@@ -126,11 +148,11 @@ export const CollegeReports: React.FC = () => {
         >
           <h2 className="text-base font-bold">Monthly Placement Activity</h2>
           <p className="text-xs mt-0.5 mb-4" style={{ color: 'var(--text-secondary)' }}>
-            Applications, shortlists, and offers over 6 months (demo trend)
+            Actual applications and offers from this institution over the last 6 months
           </p>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={MONTHLY_PLACEMENT_SERIES} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <AreaChart data={monthlyPlacementSeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                 <XAxis dataKey="month" stroke={axisColor} fontSize={12} tickLine={false} />
                 <YAxis stroke={axisColor} fontSize={12} tickLine={false} />

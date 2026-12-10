@@ -158,3 +158,58 @@ test('students cannot self-edit verified CGPA, department, graduation year, or c
   const collegePage = await readFile(new URL('../src/pages/college/CollegeStudents.tsx', import.meta.url), 'utf8');
   assert.match(collegePage, /Save verified record/);
 });
+
+
+test('college coordinators can edit institution profile fields without changing admin governance fields', async () => {
+  const service = await readFile(new URL('../src/services/collegeService.ts', import.meta.url), 'utf8');
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  const shell = await readFile(new URL('../src/pages/college/CollegeShell.tsx', import.meta.url), 'utf8');
+  const profile = await readFile(new URL('../src/pages/college/CollegeProfileSettings.tsx', import.meta.url), 'utf8');
+  const sql = await migration('0001_initial_schema.sql');
+  assert.match(service.toLowerCase(), /updateowncollegeprofile/);
+  assert.match(service.toLowerCase(), /\.eq\('id', collegeid\)/);
+  assert.match(context.toLowerCase(), /session\?\.role !== 'college'/);
+  assert.match(context.toLowerCase(), /updateowncollegeprofile\(livecollege\.id, dbpatch\)/);
+  assert.match(shell.toLowerCase(), /collegeprofilesettings/);
+  assert.match(profile.toLowerCase(), /save college profile/);
+  assert.match(sql, /create policy colleges_update_owner_or_admin/);
+  assert.match(sql, /public\.is_college_owner\(id\) or public\.is_admin\(\)/);
+});
+
+test('students can load only their institution placement drives and see eligibility status', async () => {
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  const studentPage = await readFile(new URL('../src/pages/student/StudentPlacementDrives.tsx', import.meta.url), 'utf8');
+  const shell = await readFile(new URL('../src/pages/student/StudentShell.tsx', import.meta.url), 'utf8');
+  const sql = await migration('0001_initial_schema.sql');
+  const notifications = await migration('20261209070000_honor_drive_eligibility_in_notifications.sql');
+  assert.match(context.toLowerCase(), /if \(isstudent\) \{[\s\S]*?add\('drives'/);
+  assert.match(studentPage.toLowerCase(), /drive\.collegeid === activestudent\.collegeid/);
+  assert.match(studentPage.toLowerCase(), /eligiblefordrives/);
+  assert.match(studentPage.toLowerCase(), /drive\.eligibledepartments\.includes/);
+  assert.match(studentPage.toLowerCase(), /activestudent\.cgpa < drive\.mincgpa/);
+  assert.match(shell.toLowerCase(), /studentplacementdrives/);
+  assert.match(sql, /s\.college_id = placement_drives\.college_id/);
+  assert.match(notifications, /s\.eligible_for_drives is true/);
+});
+
+test('college dashboard and reports use institution cohort data instead of seeded demo analytics', async () => {
+  const dashboard = await readFile(new URL('../src/pages/college/CollegeDashboard.tsx', import.meta.url), 'utf8');
+  const reports = await readFile(new URL('../src/pages/college/CollegeReports.tsx', import.meta.url), 'utf8');
+  assert.match(dashboard.toLowerCase(), /cohortapplications/);
+  assert.match(dashboard.toLowerCase(), /monthlyplacementseries/);
+  assert.match(dashboard.toLowerCase(), /collegedrives\.map/);
+  assert.doesNotMatch(dashboard, /MONTHLY_PLACEMENT_SERIES/);
+  assert.match(reports.toLowerCase(), /collegestudentids/);
+  assert.match(reports.toLowerCase(), /collegeapplications/);
+  assert.doesNotMatch(reports, /MONTHLY_PLACEMENT_SERIES/);
+});
+
+test('workspace records synchronize from database events with a polling fallback', async () => {
+  const context = await readFile(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.match(context, /postgres_changes/);
+  assert.match(context, /table: 'students'/);
+  assert.match(context, /table: 'placement_drives'/);
+  assert.match(context, /table: 'applications'/);
+  assert.match(context, /table: 'notifications'/);
+  assert.match(context, /setInterval\(\(\) => \{ void refreshSyncedData\(\); \}, 30000\)/);
+});

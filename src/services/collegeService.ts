@@ -26,3 +26,20 @@ export async function createCollegePlacementDrive(input: Database['public']['Tab
   if (error) throw error;
   return data;
 }
+
+/** Updates only the college record owned by the currently authenticated coordinator. */
+export async function updateOwnCollegeProfile(
+  collegeId: string,
+  patch: Database['public']['Tables']['colleges']['Update']
+) {
+  const { data, error } = await supabase
+    .from('colleges')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', collegeId)
+    .select('*')
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error('Your college profile could not be found or updated.');
+  return data;
+}

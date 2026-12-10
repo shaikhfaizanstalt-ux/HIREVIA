@@ -6,6 +6,7 @@ import { StudentRecord } from '../../types';
 
 export const CollegeStudents: React.FC = () => {
   const {
+    activeCollege,
     students,
     toggleStudentEligibility,
     updateStudentPlacementStatus,
@@ -13,6 +14,7 @@ export const CollegeStudents: React.FC = () => {
     pushToast,
   } = useApp();
 
+  const institutionStudents = students.filter((student) => student.collegeId === activeCollege.id);
   const [query, setQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
   const [yearFilter, setYearFilter] = useState('All');
@@ -60,10 +62,10 @@ export const CollegeStudents: React.FC = () => {
     }
   };
 
-  const departments = Array.from(new Set(students.map((s) => s.department)));
-  const years = Array.from(new Set(students.map((s) => String(s.graduationYear)))).sort();
+  const departments = Array.from(new Set(institutionStudents.map((s) => s.department)));
+  const years = Array.from(new Set(institutionStudents.map((s) => String(s.graduationYear)))).sort();
 
-  const filtered = students.filter((s) => {
+  const filtered = institutionStudents.filter((s) => {
     const q = query.trim().toLowerCase();
     const matchesQ =
       !q ||
@@ -319,12 +321,18 @@ export const CollegeStudents: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="text-xs space-y-1">
                     <span className="block font-medium">Department</span>
-                    <input
+                    <select
                       value={departmentDraft}
                       onChange={(event) => setDepartmentDraft(event.target.value)}
                       className="w-full rounded-lg border px-3 py-2 text-sm"
                       style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                    />
+                      required
+                    >
+                      <option value="">Choose department</option>
+                      {Array.from(new Set([...activeCollege.departments, selectedStudent.department].filter(Boolean))).map((department) => (
+                        <option key={department} value={department}>{department}</option>
+                      ))}
+                    </select>
                   </label>
                   <label className="text-xs space-y-1">
                     <span className="block font-medium">Graduation year</span>
