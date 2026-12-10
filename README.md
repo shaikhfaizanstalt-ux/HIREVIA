@@ -8,7 +8,7 @@ HireVia is built around interview readiness. Students are the primary users; rec
 
 - **Students** — practise technical, HR, aptitude and programming questions; take assessments; bookmark questions; track preparation progress; and manage a profile and resume.
 - **Recruiters** — manage a company profile, publish job opportunities, and review applications.
-- **Administrators** — manage users, recruiter verification, job approvals, assessments, and platform operations.
+- **Administrators** — manage users, recruiter verification, the recognised college directory, student institution verification, job approvals, assessments, and platform operations.
 
 ## Project status
 
