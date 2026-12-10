@@ -6,6 +6,7 @@ import { StudentRecord } from '../../types';
 
 export const CollegeStudents: React.FC = () => {
   const {
+    activeCollege,
     students,
     toggleStudentEligibility,
     updateStudentPlacementStatus,
@@ -13,7 +14,8 @@ export const CollegeStudents: React.FC = () => {
     pushToast,
   } = useApp();
 
-  const institutionStudents = students.filter((student) => student.collegeId === activeCollege.id);\n  const [query, setQuery] = useState('');
+  const institutionStudents = students.filter((student) => student.collegeId === activeCollege.id);
+  const [query, setQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
   const [yearFilter, setYearFilter] = useState('All');
   const [eligFilter, setEligFilter] = useState<'All' | 'Eligible' | 'Not Eligible'>('All');
