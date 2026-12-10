@@ -1,6 +1,4 @@
 import { supabase } from '../lib/supabase';
-import type { Database } from '../types/database';
-
 export interface CollegeDirectoryEntry {
   id: string;
   name: string;
