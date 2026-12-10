@@ -601,8 +601,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (shouldLoadCampusRecords) {
         add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
         add('companies', supabase.from('companies').select('*').order('created_at', { ascending: false }));
-        if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
       }
+      // Students can see only drives belonging to their own institution (RLS),
+      // and only verified active companies are exposed by the companies policy.
+      if (isStudent) {
+        add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
+        add('companies', supabase.from('companies').select('*').eq('verified', true).eq('account_status', 'Active').order('name', { ascending: true }));
+      }
+      if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
       if (isStudent || isAdmin) {
         add('assessments', supabase.from('assessments').select(isStudent ? '*' : '*, assessment_questions(*)').order('created_at', { ascending: false }));
       }
