@@ -1380,21 +1380,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
     pushToast(`Assessment "${created.title}" added.`);
     return true;
-  };      setState((prev) => ({ ...prev, drives: [created, ...prev.drives] }));
-      pushToast('Placement drive created and saved to HireVia.');
-      return true;
-    }
-
-    const created: PlacementDrive = {
-      ...drive,
-      id: `drv-${Date.now()}`,
-      registeredStudentIds: [],
-      shortlistedCount: 0,
-      selectedCount: 0,
-    };
-    setState((prev) => ({ ...prev, drives: [created, ...prev.drives] }));
-    pushToast(`Placement drive "${drive.title}" created.`);
-    return true;
   };
 
   const toggleStudentEligibility = async (studentId: string): Promise<boolean> => {
