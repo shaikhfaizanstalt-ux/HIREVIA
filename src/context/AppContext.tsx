@@ -7,6 +7,7 @@ import {
   AssessmentAttempt,
   AssessmentItem,
   AuthSession,
+  CollegeRecord,
   DifficultyLevel,
   CompanyRecord,
   JobApprovalStatus,
