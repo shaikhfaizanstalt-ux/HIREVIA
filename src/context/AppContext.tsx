@@ -100,7 +100,7 @@ interface AppContextValue extends StoredState {
   session: AuthSession | null;
   authReady: boolean;
   loginWithPassword: (email: string, password: string, expectedRole: UserRole) => Promise<void>;
-  registerWithPassword: (payload: { role: 'student' | 'recruiter' | 'college'; name: string; email: string; password: string; organization: string; extra: string }) => Promise<{ needsEmailConfirmation: boolean }>;
+  registerWithPassword: (payload: { role: 'student' | 'recruiter'; name: string; email: string; password: string; organization: string; extra: string }) => Promise<{ needsEmailConfirmation: boolean }>;
   logout: () => Promise<void>;
   activeStudent: StudentRecord;
   activeCompany: CompanyRecord;

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Briefcase,
-  Building2,
   CheckCircle2,
   GraduationCap,
 } from 'lucide-react';
@@ -34,7 +33,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const [loginError, setLoginError] = useState('');
 
   // Registration form state
-  const [regRole, setRegRole] = useState<'student' | 'recruiter' | 'college'>('student');
+  const [regRole, setRegRole] = useState<'student' | 'recruiter'>('student');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regOrg, setRegOrg] = useState('');
@@ -85,9 +84,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       setRegError(
         regRole === 'student'
           ? 'Please enter your college or university name.'
-          : regRole === 'recruiter'
-          ? 'Please enter your company name.'
-          : 'Please enter your institution name.'
+          : 'Please enter your company name.'
       );
       return;
     }
@@ -125,8 +122,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         setRegError('Too many emails have been requested for HireVia. Please wait before trying again, or contact support if the problem continues.');
       } else if (normalized.includes('already uses this email')) {
         setRegError('A student record already exists for this email address. Please contact HireVia support so the existing record can be checked safely.');
-      } else if (normalized.includes('already linked to another college account')) {
-        setRegError('This institution is already linked to another college account. Please contact HireVia support.');
       } else if (normalized.includes('database error saving new user')) {
         setRegError('HireVia could not complete account setup. No account should be used until registration succeeds. Please wait a moment and contact support if this continues.');
       } else {
@@ -231,8 +226,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                   <label className="block text-xs font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
                     Account Role
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(['student', 'recruiter', 'college', 'admin'] as UserRole[]).map((r) => (
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['student', 'recruiter', 'admin'] as UserRole[]).map((r) => (
                       <button
                         key={r}
                         type="button"
@@ -338,7 +333,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       [
                         { id: 'student', label: 'Student' },
                         { id: 'recruiter', label: 'Recruiter' },
-                        { id: 'college', label: 'College Cell' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -369,7 +363,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       className="block text-xs font-medium mb-1.5"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      {regRole === 'college' ? 'Coordinator Full Name' : 'Full Name'}
+                      Full Name
                     </label>
                     <input
                       id="reg-name"
@@ -416,24 +410,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       className="block text-xs font-medium mb-1.5"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      {regRole === 'student'
-                        ? 'College / University'
-                        : regRole === 'recruiter'
-                        ? 'Company Name'
-                        : 'Institution Name'}
+                      {regRole === 'student' ? 'College / University' : 'Company Name'}
                     </label>
                     <input
                       id="reg-org"
                       type="text"
                       value={regOrg}
                       onChange={(e) => setRegOrg(e.target.value)}
-                      placeholder={
-                        regRole === 'student'
-                          ? 'Northbridge Institute of Technology'
-                          : regRole === 'recruiter'
-                          ? 'Acme Cloud Inc.'
-                          : 'Horizon University'
-                      }
+                      placeholder={regRole === 'student' ? 'Your college or university' : 'Company name'}
                       className="w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',
@@ -448,24 +432,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       className="block text-xs font-medium mb-1.5"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      {regRole === 'student'
-                        ? 'Department / Major'
-                        : regRole === 'recruiter'
-                        ? 'Industry Sector'
-                        : 'City & State'}
+                      {regRole === 'student' ? 'Department / Major' : 'Industry Sector'}
                     </label>
                     <input
                       id="reg-extra"
                       type="text"
                       value={regExtra}
                       onChange={(e) => setRegExtra(e.target.value)}
-                      placeholder={
-                        regRole === 'student'
-                          ? 'Computer Science'
-                          : regRole === 'recruiter'
-                          ? 'Software & FinTech'
-                          : 'Austin, TX'
-                      }
+                      placeholder={regRole === 'student' ? 'Computer Science' : 'Software & FinTech'}
                       className="w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',

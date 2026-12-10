@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BookOpenCheck,
   BriefcaseBusiness,
-  Building2,
   CheckCircle2,
   ClipboardList,
   GraduationCap,
@@ -67,16 +66,6 @@ const supportingWorkspaces = [
     title: 'Recruiters',
     description: 'Manage an organisation profile, publish opportunities and review applications from a dedicated workspace.',
   },
-  {
-    icon: Building2,
-    title: 'College placement teams',
-    description: 'Coordinate placement information and keep institution-related activity organised in one place.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Platform administration',
-    description: 'Review organisation verification and job submissions through role-restricted administrative tools.',
-  },
 ];
 
 export const LandingPage: React.FC = () => {
@@ -100,7 +89,7 @@ export const LandingPage: React.FC = () => {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium" aria-label="Primary navigation">
             <a href="#preparation" style={{ color: 'var(--text-secondary)' }} className="hover:underline underline-offset-4">Preparation tools</a>
             <a href="#how-it-works" style={{ color: 'var(--text-secondary)' }} className="hover:underline underline-offset-4">How it works</a>
-            <a href="#workspaces" style={{ color: 'var(--text-secondary)' }} className="hover:underline underline-offset-4">For organisations</a>
+            <a href="#workspaces" style={{ color: 'var(--text-secondary)' }} className="hover:underline underline-offset-4">For recruiters</a>
           </nav>
           <div className="hidden md:flex items-center gap-3">
             <ThemeToggle />
@@ -143,7 +132,7 @@ export const LandingPage: React.FC = () => {
                 <span style={{ color: 'var(--accent-primary)' }}>Show up with confidence.</span>
               </h1>
               <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-xl" style={{ color: 'var(--text-secondary)' }}>
-                HireVia helps students prepare for interviews through focused question practice, clear explanations, saved questions and progress tracking — with career opportunities and campus workflows connected when they are needed.
+                HireVia is an interview preparation platform for freshers. Practise technical, HR, aptitude and programming questions, take assessments, save useful questions and track your progress before your next interview.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link to="/register" className="inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-sm font-semibold transition-transform hover:-translate-y-0.5" style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)', boxShadow: '0 10px 24px color-mix(in srgb, var(--accent-primary) 22%, transparent)' }}>
@@ -234,10 +223,10 @@ export const LandingPage: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mb-10">
               <p className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>Connected career workflows</p>
-              <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight mt-2">More than preparation, when you need it</h2>
-              <p className="text-sm sm:text-base mt-3 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>HireVia also includes separate workspaces for organisations and placement teams. These support the student journey without taking focus away from interview readiness.</p>
+              <h2 className="headline-balance text-2xl sm:text-3xl font-bold tracking-tight mt-2">From practice to opportunity</h2>
+              <p className="text-sm sm:text-base mt-3 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>When you're ready to explore opportunities, recruiters can publish openings and review applications through a separate workspace. Interview preparation remains the core of HireVia.</p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 max-w-xl gap-5">
               {supportingWorkspaces.map(({ icon: Icon, title, description }) => (
                 <article key={title} className="rounded-xl border p-6" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: 'var(--shadow-card)' }}>
                   <Icon className="w-6 h-6" style={{ color: 'var(--accent-primary)' }} />
