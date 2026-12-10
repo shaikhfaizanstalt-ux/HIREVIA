@@ -7,13 +7,11 @@ import {
   AssessmentAttempt,
   AssessmentItem,
   AuthSession,
-  CollegeRecord,
   DifficultyLevel,
   CompanyRecord,
   JobApprovalStatus,
   JobType,
   JobListing,
-  PlacementDrive,
   PlatformActivity,
   ReportedItem,
   StudentRecord,
@@ -26,7 +24,6 @@ import { supabase } from '../lib/supabase';
 import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
 import { updateOwnStudentProfile } from '../services/studentService';
 import { updateOwnCompanyProfile } from '../services/companyService';
-import { createCollegePlacementDrive } from '../services/collegeService';
 import { createRecruiterJob, updateRecruiterJob, closeRecruiterJob } from '../services/jobService';
 import { createStudentApplication, updateApplicationRecord, withdrawStudentApplication } from '../services/applicationService';
 import { submitStudentAssessment, setAssessmentVisibility, publishAssessment } from '../services/assessmentService';
@@ -41,13 +38,11 @@ interface StoredState {
   applications: ApplicationRecord[];
   assessments: AssessmentItem[];
   attempts: AssessmentAttempt[];
-  drives: PlacementDrive[];
   notifications: AppNotification[];
   reports: ReportedItem[];
   activities: PlatformActivity[];
   activeStudentId: string;
   activeCompanyId: string;
-  activeCollegeId: string;
 }
 
 const THEME_KEY = 'hireready_theme';
@@ -60,13 +55,11 @@ const DEFAULT_STATE: StoredState = {
   applications: [],
   assessments: [],
   attempts: [],
-  drives: [],
   notifications: [],
   reports: [],
   activities: [],
   activeStudentId: '',
   activeCompanyId: '',
-  activeCollegeId: '',
 };
 const EMPTY_STUDENT: StudentRecord = {
   id: '', name: '', email: '', phone: '', collegeId: '', collegeName: '',
@@ -80,12 +73,6 @@ const EMPTY_COMPANY: CompanyRecord = {
   size: '', description: '', recruiterName: '', recruiterEmail: '',
   verified: false, accountStatus: 'Active',
 };
-const EMPTY_COLLEGE: CollegeRecord = {
-  id: '', name: '', shortName: '', location: '', coordinatorName: '',
-  coordinatorEmail: '', establishedYear: 0, departments: [],
-  verified: false, accountStatus: 'Active',
-};
-
 
 interface ToastMessage {
   id: string;
@@ -104,7 +91,6 @@ interface AppContextValue extends StoredState {
   logout: () => Promise<void>;
   activeStudent: StudentRecord;
   activeCompany: CompanyRecord;
-  activeCollege: CollegeRecord;
   updateStudentProfile: (studentId: string, patch: Partial<StudentRecord>) => void;
   updateCompanyProfile: (companyId: string, patch: Partial<CompanyRecord>) => Promise<boolean>;
   createJob: (job: Omit<JobListing, 'id' | 'postedAt'>) => Promise<boolean>;
@@ -116,11 +102,10 @@ interface AppContextValue extends StoredState {
   submitAssessmentAttempt: (attempt: Omit<AssessmentAttempt, 'id' | 'completedAt'>) => Promise<AssessmentAttempt | null>;
   toggleAssessmentActive: (assessmentId: string) => Promise<boolean>;
   addAssessment: (assessment: Omit<AssessmentItem, 'id'>) => Promise<boolean>;
-  createPlacementDrive: (drive: Omit<PlacementDrive, 'id' | 'registeredStudentIds' | 'shortlistedCount' | 'selectedCount'>) => Promise<boolean>;
   toggleStudentEligibility: (studentId: string) => Promise<boolean>;
   updateStudentPlacementStatus: (studentId: string, status: StudentRecord['placementStatus']) => Promise<boolean>;
   updateStudentAcademicRecord: (studentId: string, patch: Partial<Pick<StudentRecord, 'department' | 'graduationYear' | 'cgpa'>>) => Promise<boolean>;
-  setAccountStatus: (entity: 'student' | 'company' | 'college', id: string, status: AccountStatus) => void;
+  setAccountStatus: (entity: 'student' | 'company', id: string, status: AccountStatus) => void;
   toggleCompanyVerified: (companyId: string) => void;
   toggleCollegeVerified: (collegeId: string) => void;
   setJobApproval: (jobId: string, status: JobApprovalStatus, rejectionReason?: string) => Promise<boolean>;
@@ -227,7 +212,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authReady, setAuthReady] = useState(false);
   const [liveStudent, setLiveStudent] = useState<StudentRecord | null>(null);
   const [liveCompany, setLiveCompany] = useState<CompanyRecord | null>(null);
-  const [liveCollege, setLiveCollege] = useState<CollegeRecord | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const pushToast = (text: string, variant: ToastMessage['variant'] = 'success') => {
@@ -335,7 +319,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (error || !data) {
         setSession(null);
         setAuthReady(true);
-        setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+          setLiveStudent(null); setLiveCompany(null);
         setState(DEFAULT_STATE);
         pushToast('Your account is signed in, but its Hirevia profile could not be loaded. Contact support.', 'error');
         return;
@@ -343,7 +327,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (data.account_status !== 'Active') {
         setSession(null);
         setAuthReady(true);
-        setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+          setLiveStudent(null); setLiveCompany(null);
         setState(DEFAULT_STATE);
         pushToast('This account is suspended or inactive. Contact a platform administrator.', 'error');
         return;
@@ -422,29 +406,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             accountStatus: row.account_status as AccountStatus,
           });
         }
-      } else if (role === 'college') {
-        const { data: row, error: rowError } = await supabase
-          .from('colleges')
-          .select('*')
-          .eq('profile_id', user.id)
-          .maybeSingle();
-        if (rowError) {
-          pushToast('Your college organization record could not be loaded.', 'error');
-        } else if (row) {
-          setLiveCollege({
-            id: row.id,
-            name: row.name,
-            shortName: row.short_name,
-            location: row.location,
-            coordinatorName: row.coordinator_name || data.full_name,
-            coordinatorEmail: row.coordinator_email || data.email,
-            establishedYear: row.established_year ?? 0,
-            departments: row.departments || [],
-            verified: row.verified,
-            accountStatus: row.account_status as AccountStatus,
-          });
-        }
-      }
+      
 
       if (!active) return;
       setSession({
@@ -452,7 +414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userId: data.id,
         name: data.full_name || user.email || 'Hirevia user',
         email: data.email || user.email || '',
-        subtitle: role === 'student' ? 'Student workspace' : role === 'recruiter' ? 'Recruiter workspace' : role === 'college' ? 'College workspace' : 'Administrator workspace',
+        subtitle: role === 'student' ? 'Student workspace' : role === 'recruiter' ? 'Recruiter workspace' : 'Administrator workspace',
       });
       setAuthReady(true);
     };
@@ -461,7 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (event === 'SIGNED_OUT' || !authSession) {
         if (event === 'SIGNED_OUT') {
           setSession(null); setAuthReady(true);
-          setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+          setLiveStudent(null); setLiveCompany(null);
           setState(DEFAULT_STATE);
         }
         return;
@@ -590,18 +552,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const loadWorkspaceData = async () => {
       const isAdmin = session.role === 'admin';
-      const isCollege = session.role === 'college';
       const isStudent = session.role === 'student';
-      const shouldLoadCampusRecords = isAdmin || isCollege;
+        const shouldLoadAdminRecords = isAdmin;
 
       const requests: Array<PromiseLike<any>> = [];
       const keys: string[] = [];
       const add = (key: string, request: PromiseLike<any>) => { keys.push(key); requests.push(request); };
 
-      if (shouldLoadCampusRecords) {
+      if (shouldLoadAdminRecords) {
         add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
         add('companies', supabase.from('companies').select('*').order('created_at', { ascending: false }));
-        if (isCollege) add('drives', supabase.from('placement_drives').select('*').order('drive_date', { ascending: true }));
       }
       if (isStudent || isAdmin) {
         add('assessments', supabase.from('assessments').select(isStudent ? '*' : '*, assessment_questions(*)').order('created_at', { ascending: false }));
@@ -852,7 +812,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userId: profile.id,
       name: profile.full_name || user.email || 'Hirevia user',
       email: profile.email || user.email || '',
-      subtitle: expectedRole === 'student' ? 'Student workspace' : expectedRole === 'recruiter' ? 'Recruiter workspace' : expectedRole === 'college' ? 'College workspace' : 'Administrator workspace',
+      subtitle: expectedRole === 'student' ? 'Student workspace' : expectedRole === 'recruiter' ? 'Recruiter workspace' : 'Administrator workspace',
     });
   };
 
@@ -862,7 +822,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     await signOut();
     setSession(null);
-    setLiveStudent(null); setLiveCompany(null); setLiveCollege(null);
+          setLiveStudent(null); setLiveCompany(null);
     setState(DEFAULT_STATE);
   };
 
@@ -873,7 +833,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
       if (patch.collegeId !== undefined || patch.department !== undefined || patch.graduationYear !== undefined || patch.cgpa !== undefined) {
-        pushToast('Academic records are maintained by your college coordinator. Contact them to request a correction.', 'error');
+        pushToast('Academic records are reviewed and corrected by HireVia administrators. Contact HireVia support if a correction is needed.', 'error');
         return;
       }
       const dbPatch: Database['public']['Tables']['students']['Update'] = {};
@@ -1508,8 +1468,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const nextEligible = !student.eligibleForDrives;
     if (session) {
-      if (session.role !== 'college' && session.role !== 'admin') {
-        pushToast('Only the college workspace or an administrator can change drive eligibility.', 'error');
+      if (session.role !== 'admin') {
+        pushToast('Only an administrator can change drive eligibility.', 'error');
         return false;
       }
       const { data, error } = await supabase.from('students')
@@ -1533,8 +1493,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     placementStatus: StudentRecord['placementStatus']
   ): Promise<boolean> => {
     if (session) {
-      if (session.role !== 'college' && session.role !== 'admin') {
-        pushToast('Only the college workspace or an administrator can update placement status.', 'error');
+      if (session.role !== 'admin') {
+        pushToast('Only an administrator can update placement status.', 'error');
         return false;
       }
       const { data, error } = await supabase.from('students')
@@ -1558,12 +1518,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentId: string,
     patch: Partial<Pick<StudentRecord, 'department' | 'graduationYear' | 'cgpa'>>
   ): Promise<boolean> => {
-    if (!session || (session.role !== 'college' && session.role !== 'admin')) {
-      pushToast('Only the college coordinator or an administrator can update verified academic records.', 'error');
-      return false;
-    }
-    if (session.role === 'college' && !liveCollege?.id) {
-      pushToast('Your college record is still loading or unavailable.', 'error');
+    if (!session || (session.role !== 'admin')) {
+      pushToast('Only an administrator can update verified academic records.', 'error');
       return false;
     }
     if (patch.cgpa !== undefined && (!Number.isFinite(patch.cgpa) || patch.cgpa < 0 || patch.cgpa > 10)) {
@@ -1584,9 +1540,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...dbPatch,
       updated_at: new Date().toISOString(),
     }).eq('id', studentId);
-    const { data, error } = session.role === 'college'
-      ? await update.eq('college_id', liveCollege!.id).select('id').maybeSingle()
-      : await update.select('id').maybeSingle();
+    const { data, error } = await update.select('id').maybeSingle();
 
     if (error || !data) {
       pushToast('Academic record was not saved: ' + (error?.message || 'Permission denied or student not found.'), 'error');
@@ -1626,7 +1580,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         students: entity === 'student' ? prev.students.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.students,
         companies: entity === 'company' ? prev.companies.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.companies,
-        colleges: entity === 'college' ? prev.colleges.map((item) => item.id === id ? { ...item, accountStatus } : item) : prev.colleges,
+        colleges: prev.colleges,
         activities: appendActivity(session.name, 'admin', action, prev),
       }));
       pushToast(`Account ${accountStatus.toLowerCase()} and linked sign-in access updated for ${target.name}.`);
@@ -1828,7 +1782,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logout,
         activeStudent,
         activeCompany,
-        activeCollege,
         updateStudentProfile,
         updateCompanyProfile,
         createJob,
@@ -1840,7 +1793,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         submitAssessmentAttempt,
         toggleAssessmentActive,
         addAssessment,
-        createPlacementDrive,
         toggleStudentEligibility,
         updateStudentPlacementStatus,
         updateStudentAcademicRecord,
