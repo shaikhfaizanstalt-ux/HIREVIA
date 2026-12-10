@@ -23,7 +23,7 @@ import { useApp } from '../../context/AppContext';
 import { MONTHLY_PLACEMENT_SERIES } from '../../data/mockData';
 
 export const CollegeDashboard: React.FC = () => {
-  const { activeCollege, students, drives, companies, theme } = useApp();
+  const { activeCollege, students, drives, companies, applications, theme } = useApp();
 
   // Include all students in campus view, highlighting college cohort
   const collegeStudents = students.filter((s) => s.collegeId === activeCollege.id);
@@ -85,7 +85,7 @@ export const CollegeDashboard: React.FC = () => {
           { label: 'Students Placed', value: placedCount, icon: CheckCircle2 },
           { label: 'Students Preparing', value: preparingCount, icon: TrendingUp },
           { label: 'Active / Upcoming Drives', value: activeDrives.length, icon: CalendarRange },
-          { label: 'Partner Companies', value: companies.length, icon: Building2 },
+          { label: 'Partner Companies', value: partnerCompanyCount, icon: Building2 },
           { label: 'Placement Rate', value: `${placementPct}%`, icon: Percent },
         ].map((kpi) => {
           const Icon = kpi.icon;
@@ -125,7 +125,7 @@ export const CollegeDashboard: React.FC = () => {
             <div>
               <h2 className="text-base font-bold">Monthly Placement Activity</h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                Shortlists vs final offers across the 2026 campus cycle
+                Shortlists and offers from this institution’s student applications
               </p>
             </div>
             <Link
@@ -138,7 +138,7 @@ export const CollegeDashboard: React.FC = () => {
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={MONTHLY_PLACEMENT_SERIES} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <AreaChart data={monthlyPlacementSeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                 <XAxis dataKey="month" stroke={axisColor} fontSize={12} tickLine={false} />
                 <YAxis stroke={axisColor} fontSize={12} tickLine={false} />
@@ -194,7 +194,7 @@ export const CollegeDashboard: React.FC = () => {
           </div>
 
           <div className="divide-y" style={{ borderColor: 'var(--border-color)' }}>
-            {drives.map((drv) => (
+            {collegeDrives.map((drv) => (
               <div
                 key={drv.id}
                 className="py-3.5 first:pt-1 last:pb-1 space-y-1"
