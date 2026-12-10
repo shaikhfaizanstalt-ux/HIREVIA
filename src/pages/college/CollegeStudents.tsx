@@ -13,7 +13,7 @@ export const CollegeStudents: React.FC = () => {
     pushToast,
   } = useApp();
 
-  const [query, setQuery] = useState('');
+  const institutionStudents = students.filter((student) => student.collegeId === activeCollege.id);\n  const [query, setQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
   const [yearFilter, setYearFilter] = useState('All');
   const [eligFilter, setEligFilter] = useState<'All' | 'Eligible' | 'Not Eligible'>('All');
@@ -60,10 +60,10 @@ export const CollegeStudents: React.FC = () => {
     }
   };
 
-  const departments = Array.from(new Set(students.map((s) => s.department)));
-  const years = Array.from(new Set(students.map((s) => String(s.graduationYear)))).sort();
+  const departments = Array.from(new Set(institutionStudents.map((s) => s.department)));
+  const years = Array.from(new Set(institutionStudents.map((s) => String(s.graduationYear)))).sort();
 
-  const filtered = students.filter((s) => {
+  const filtered = institutionStudents.filter((s) => {
     const q = query.trim().toLowerCase();
     const matchesQ =
       !q ||
