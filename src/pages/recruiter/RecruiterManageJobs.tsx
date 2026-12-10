@@ -6,7 +6,7 @@ import { JobListing, JobType, WorkMode } from '../../types';
 const syncEligibilityMinimumCgpa = (criteria: string, minCgpa: number): string => {
   const minimumLabel = `Min CGPA ${minCgpa.toFixed(1)}`;
   const existing = criteria.trim();
-  const cgpaPattern = /(?:minimum|min(?:imum)?)\\s*cgpa\\s*[:≥>=]*\\s*\\d+(?:\\.\\d+)?/i;
+  const cgpaPattern = /(?:minimum|min(?:imum)?)\s*cgpa\s*[:≥>=]*\s*\d+(?:\.\d+)?/i;
   return cgpaPattern.test(existing)
     ? existing.replace(cgpaPattern, minimumLabel)
     : [existing, minimumLabel].filter(Boolean).join(' · ');
