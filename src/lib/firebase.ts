@@ -1,17 +1,36 @@
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
 
-const firebaseConfig = {
-  apiKey: import.meta.env.AIzaSyDktJ4sj2wZtF4yzeT3t0PiYlxynMBF_jQ,
-  authDomain: import.meta.env.hirevia-3c9a6.firebaseapp.com,
-  projectId: import.meta.env.hirevia-3c9a6,
-  storageBucket: import.meta.env.http://hirevia-3c9a6.firebasestorage.app/,
-  messagingSenderId: import.meta.env.470338454048,     
-  appId: import.meta.env.1:470338454048:web:23321f02c64e3758e63245,
+const requiredFirebaseEnv = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim(),
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim(),
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim(),
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim(),
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim(),
+  appId: import.meta.env.VITE_FIREBASE_APP_ID?.trim(),
 };
 
-const app = initializeApp(firebaseConfig);
+const missingFirebaseEnv = Object.entries(requiredFirebaseEnv)
+  .filter(([, value]) => !value)
+  .map(([key]) => key.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase());
+
+if (missingFirebaseEnv.length > 0) {
+  throw new Error(
+    `[Hirevia Firebase] Missing Firebase configuration: ${missingFirebaseEnv.join(', ')}. ` +
+    'Add the VITE_FIREBASE_* values to your local environment before starting the app.'
+  );
+}
+
+const firebaseConfig = {
+  apiKey: requiredFirebaseEnv.apiKey!,
+  authDomain: requiredFirebaseEnv.authDomain!,
+  projectId: requiredFirebaseEnv.projectId!,
+  storageBucket: requiredFirebaseEnv.storageBucket!,
+  messagingSenderId: requiredFirebaseEnv.messagingSenderId!,
+  appId: requiredFirebaseEnv.appId!,
+};
+
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
-
 export default app;
