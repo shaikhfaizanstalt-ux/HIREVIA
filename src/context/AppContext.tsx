@@ -624,7 +624,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             isActive: row.is_active,
             questions: (row.assessment_questions || []).sort((a: any, b: any) => a.order_index - b.order_index).map((q: any) => ({
               id: q.id, question: q.question, codeSnippet: q.code_snippet || undefined,
-              questionType: q.question_type || 'multiple_choice', sampleAnswer: q.sample_answer || undefined,
+              questionType: (q.question_type || 'multiple_choice') as 'multiple_choice' | 'text_answer', sampleAnswer: q.sample_answer || undefined,
               options: q.options || [], correctIndex: q.correct_index ?? -1,
               explanation: q.explanation || '', topic: q.topic || 'General',
             })),
@@ -1372,7 +1372,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: row.id,
           question: row.question,
           codeSnippet: row.code_snippet || undefined,
-          questionType: row.question_type || 'multiple_choice',
+          questionType: (row.question_type || 'multiple_choice') as 'multiple_choice' | 'text_answer',
           sampleAnswer: row.sample_answer || undefined,
           options: row.options || [],
           correctIndex: row.correct_index ?? -1,
