@@ -6,6 +6,7 @@ import { AssessmentCategory, DifficultyLevel } from '../../types';
 
 interface DraftQuestion {
   question: string;
+  codeSnippet: string;
   options: [string, string, string, string];
   correctIndex: number;
   explanation: string;
@@ -13,6 +14,7 @@ interface DraftQuestion {
 
 const createDraftQuestion = (): DraftQuestion => ({
   question: '',
+  codeSnippet: '',
   options: ['', '', '', ''],
   correctIndex: 0,
   explanation: '',
@@ -85,6 +87,7 @@ export const AdminAssessments: React.FC = () => {
         id: `q-custom-${Date.now()}-${index}`,
         topic: category,
         question: question.question.trim(),
+        codeSnippet: question.codeSnippet.trim() ? question.codeSnippet : undefined,
         options: question.options.map((option) => option.trim()),
         correctIndex: question.correctIndex,
         explanation: question.explanation.trim() || 'No explanation provided.',
@@ -301,6 +304,20 @@ export const AdminAssessments: React.FC = () => {
                         className="w-full rounded-lg border px-3 py-2 text-sm outline-none resize-y"
                         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
                       />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Code snippet (optional)</label>
+                      <textarea
+                        value={question.codeSnippet}
+                        onChange={(e) => updateQuestion(questionIndex, { codeSnippet: e.target.value })}
+                        placeholder={'def add(a, b):\n    return a + b\n\nprint(add(5, 3))'}
+                        rows={6}
+                        spellCheck={false}
+                        aria-label={`Question ${questionIndex + 1} code snippet`}
+                        className="w-full rounded-lg border px-3 py-2 text-xs font-mono leading-relaxed outline-none resize-y whitespace-pre"
+                        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', tabSize: 4 }}
+                      />
+                      <p className="mt-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>Line breaks and indentation are preserved for students.</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {question.options.map((option, optionIndex) => (

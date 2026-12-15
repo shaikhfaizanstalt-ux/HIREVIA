@@ -200,18 +200,23 @@ export const StudentAssessments: React.FC = () => {
               <span>Topic: {q.topic}</span>
             </div>
 
-            <h2 className="text-base sm:text-lg font-semibold leading-snug">{q.question}</h2>
+            <h2 className="text-base sm:text-lg font-semibold leading-snug whitespace-pre-wrap break-words">{q.question}</h2>
 
             {q.codeSnippet && (
-              <pre
-                className="rounded-lg border p-4 text-xs font-mono overflow-x-auto leading-relaxed"
-                style={{
-                  backgroundColor: 'var(--bg-secondary)',
-                  borderColor: 'var(--border-color)',
-                }}
-              >
-                <code>{q.codeSnippet}</code>
-              </pre>
+              <div className="min-w-0 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Code snippet</p>
+                <pre
+                  aria-label="Question code snippet"
+                  className="max-w-full rounded-lg border p-4 text-xs font-mono overflow-x-auto leading-relaxed whitespace-pre"
+                  style={{
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderColor: 'var(--border-color)',
+                    tabSize: 4,
+                  }}
+                >
+                  <code className="block">{q.codeSnippet}</code>
+                </pre>
+              </div>
             )}
 
             <div className="space-y-2.5">
