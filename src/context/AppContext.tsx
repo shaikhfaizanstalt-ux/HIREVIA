@@ -624,7 +624,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             isActive: row.is_active,
             questions: (row.assessment_questions || []).sort((a: any, b: any) => a.order_index - b.order_index).map((q: any) => ({
               id: q.id, question: q.question, codeSnippet: q.code_snippet || undefined,
-              options: q.options || [], correctIndex: q.correct_index,
+              questionType: q.question_type || 'multiple_choice', sampleAnswer: q.sample_answer || undefined,
+              options: q.options || [], correctIndex: q.correct_index ?? -1,
               explanation: q.explanation || '', topic: q.topic || 'General',
             })),
           }));
