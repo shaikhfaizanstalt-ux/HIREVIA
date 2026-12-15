@@ -334,7 +334,6 @@ export const AdminAssessments: React.FC = () => {
                           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
                         />
                       ))}
-                    </div>
                     </div> : <div>
                       <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Suggested answer / evaluation guidance</label>
                       <textarea value={question.sampleAnswer} onChange={(e) => updateQuestion(questionIndex, { sampleAnswer: e.target.value })} rows={3} required placeholder="What a strong answer should cover" className="w-full rounded-lg border px-3 py-2 text-xs outline-none resize-y" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }} />
