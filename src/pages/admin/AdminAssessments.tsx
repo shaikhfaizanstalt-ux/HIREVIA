@@ -6,6 +6,9 @@ import { AssessmentCategory, DifficultyLevel } from '../../types';
 
 interface DraftQuestion {
   question: string;
+  questionType: 'multiple_choice' | 'text_answer';
+  sampleAnswer: string;
+  codeSnippet: string;
   options: [string, string, string, string];
   correctIndex: number;
   explanation: string;
@@ -13,6 +16,9 @@ interface DraftQuestion {
 
 const createDraftQuestion = (): DraftQuestion => ({
   question: '',
+  questionType: 'multiple_choice',
+  sampleAnswer: '',
+  codeSnippet: '',
   options: ['', '', '', ''],
   correctIndex: 0,
   explanation: '',
@@ -66,10 +72,10 @@ export const AdminAssessments: React.FC = () => {
       return;
     }
     const incompleteIndex = questions.findIndex((question) =>
-      !question.question.trim() || question.options.some((option) => !option.trim())
+      !question.question.trim() || (question.questionType === 'multiple_choice' && question.options.some((option) => !option.trim())) || (question.questionType === 'text_answer' && !question.sampleAnswer.trim())
     );
     if (incompleteIndex !== -1) {
-      pushToast(`Complete the question and all four options for Question ${incompleteIndex + 1}.`, 'error');
+      pushToast(`Complete the question and its required answer fields for Question ${incompleteIndex + 1}.`, 'error');
       return;
     }
 
@@ -102,7 +108,7 @@ export const AdminAssessments: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Manage Assessments</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Publish, pause, or add aptitude and technical benchmarks available in the Student Assessment Centre.
+            Publish and manage aptitude, technical, programming, and HR assessments for students.
           </p>
         </div>
         <button
@@ -210,6 +216,7 @@ export const AdminAssessments: React.FC = () => {
                     <option value="Aptitude">Aptitude</option>
                     <option value="Technical MCQ">Technical MCQ</option>
                     <option value="Programming">Programming</option>
+                    <option value="HR">HR</option>
                   </select>
                 </div>
                 <div>
@@ -257,7 +264,7 @@ export const AdminAssessments: React.FC = () => {
                   <div>
                     <h3 className="text-sm font-bold">Questions ({questions.length})</h3>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                      Each question has four options and one correct answer.
+                      Add multiple-choice questions or written-response questions.
                     </p>
                   </div>
                   <button
@@ -302,7 +309,18 @@ export const AdminAssessments: React.FC = () => {
                         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
                       />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Answer format</label>
+                      <select value={question.questionType} onChange={(e) => updateQuestion(questionIndex, { questionType: e.target.value as DraftQuestion['questionType'] })} className="w-full rounded-lg border px-3 py-2 text-xs outline-none" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+                        <option value="multiple_choice">Multiple choice (one correct option)</option>
+                        <option value="text_answer">Written response (student types an answer)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Code snippet (optional)</label>
+                      <textarea value={question.codeSnippet} onChange={(e) => updateQuestion(questionIndex, { codeSnippet: e.target.value })} rows={3} spellCheck={false} className="w-full rounded-lg border px-3 py-2 text-xs font-mono outline-none resize-y" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }} />
+                    </div>
+                    {question.questionType === 'multiple_choice' ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {question.options.map((option, optionIndex) => (
                         <input
                           key={optionIndex}
@@ -316,8 +334,12 @@ export const AdminAssessments: React.FC = () => {
                           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
                         />
                       ))}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    </div> : <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Suggested answer / evaluation guidance</label>
+                      <textarea value={question.sampleAnswer} onChange={(e) => updateQuestion(questionIndex, { sampleAnswer: e.target.value })} rows={3} required placeholder="What a strong answer should cover" className="w-full rounded-lg border px-3 py-2 text-xs outline-none resize-y" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }} />
+                      <p className="mt-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>Shown in the student's review as guidance; written responses are not automatically graded.</p>
+                    </div>}
+                    {question.questionType === 'multiple_choice' && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Correct Option</label>
                         <select
@@ -343,7 +365,7 @@ export const AdminAssessments: React.FC = () => {
                           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
                         />
                       </div>
-                    </div>
+                    </div>}
                   </section>
                 ))}
               </div>

@@ -3,7 +3,7 @@ import type { Database } from '../types/database';
 
 export async function submitStudentAssessment(
   assessmentId: string,
-  answers: Record<string, number>,
+  answers: Record<string, number | string>,
   timeTakenSeconds: number
 ) {
   const { data, error } = await (supabase as any).rpc('submit_assessment_attempt', {
@@ -34,8 +34,10 @@ type PublishAssessmentInput = {
   questions: Array<{
     question: string;
     code_snippet: string | null;
-    options: string[];
-    correct_index: number;
+    options: string[] | null;
+    correct_index: number | null;
+    question_type: 'multiple_choice' | 'text_answer';
+    sample_answer: string | null;
     explanation: string;
     topic: string;
     order_index: number;

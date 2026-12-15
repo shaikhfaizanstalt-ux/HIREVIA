@@ -27,7 +27,7 @@ export const StudentAssessments: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<'All' | AssessmentCategory>('All');
   const [activeAssessment, setActiveAssessment] = useState<AssessmentItem | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, number | string>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [reviewAttempt, setReviewAttempt] = useState<AssessmentAttempt | null>(null);
   const [reviewQuestions, setReviewQuestions] = useState<AssessmentQuestion[]>([]);
@@ -99,7 +99,9 @@ export const StudentAssessments: React.FC = () => {
         question: row.question,
         codeSnippet: row.code_snippet || undefined,
         options: row.options || [],
-        correctIndex: row.correct_index,
+        correctIndex: row.correct_index ?? -1,
+        questionType: row.question_type || 'multiple_choice',
+        sampleAnswer: row.sample_answer || undefined,
         explanation: row.explanation || '',
         topic: row.topic || 'General',
       })));
@@ -214,6 +216,13 @@ export const StudentAssessments: React.FC = () => {
               </pre>
             )}
 
+            {q.questionType === 'text_answer' ? (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Your written response</label>
+                <textarea value={typeof answers[q.id] === 'string' ? answers[q.id] as string : ''} onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))} rows={6} placeholder="Type your response here..." className="w-full rounded-lg border px-4 py-3 text-sm outline-none resize-y" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }} />
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Written responses are saved for review and are not included in the automatic MCQ score.</p>
+              </div>
+            ) : (
             <div className="space-y-2.5">
               {q.options.map((opt, optIdx) => {
                 const selected = answers[q.id] === optIdx;
@@ -243,6 +252,7 @@ export const StudentAssessments: React.FC = () => {
                 );
               })}
             </div>
+            )}
 
             <div
               className="pt-4 border-t flex items-center justify-between"
@@ -342,7 +352,7 @@ export const StudentAssessments: React.FC = () => {
   // 2. Results & Answer Explanation Review View
   if (reviewAttempt) {
     const sourceAssessment = assessments.find((a) => a.id === reviewAttempt.assessmentId);
-    const pct = Math.round((reviewAttempt.score / reviewAttempt.totalQuestions) * 100);
+    const pct = reviewAttempt.totalQuestions > 0 ? Math.round((reviewAttempt.score / reviewAttempt.totalQuestions) * 100) : 0;
 
     return (
       <div className="space-y-6 max-w-4xl">
@@ -419,7 +429,8 @@ export const StudentAssessments: React.FC = () => {
               </p>
             ) : reviewQuestions.map((q, idx) => {
               const userChoice = reviewAttempt.answers[q.id];
-              const isCorrect = userChoice === q.correctIndex;
+              const isWritten = q.questionType === 'text_answer';
+              const isCorrect = !isWritten && userChoice === q.correctIndex;
               return (
                 <article
                   key={q.id}
@@ -436,15 +447,11 @@ export const StudentAssessments: React.FC = () => {
                     <span
                       className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
                       style={{
-                        color: isCorrect ? 'var(--status-success)' : 'var(--status-danger)',
+                        color: isWritten ? 'var(--accent-primary)' : isCorrect ? 'var(--status-success)' : 'var(--status-danger)',
                       }}
                     >
-                      {isCorrect ? (
-                        <CheckCircle2 className="w-4 h-4" />
-                      ) : (
-                        <XCircle className="w-4 h-4" />
-                      )}
-                      <span>{isCorrect ? 'Correct' : 'Incorrect'}</span>
+                      {isWritten ? <Clock className="w-4 h-4" /> : isCorrect ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                      <span>{isWritten ? 'Written response' : isCorrect ? 'Correct' : 'Incorrect'}</span>
                     </span>
                   </div>
 
@@ -464,15 +471,14 @@ export const StudentAssessments: React.FC = () => {
                     <p>
                       <span style={{ color: 'var(--text-secondary)' }}>Your answer: </span>
                       <span className="font-semibold">
-                        {typeof userChoice === 'number' ? q.options[userChoice] : 'Not answered'}
+                        {typeof userChoice === 'number' ? q.options[userChoice] : typeof userChoice === 'string' && userChoice.trim() ? userChoice : 'Not answered'}
                       </span>
                     </p>
-                    <p>
-                      <span style={{ color: 'var(--text-secondary)' }}>Correct answer: </span>
-                      <span className="font-semibold" style={{ color: 'var(--status-success)' }}>
-                        {q.options[q.correctIndex]}
-                      </span>
-                    </p>
+                    {isWritten ? (
+                      <p><span style={{ color: 'var(--text-secondary)' }}>Suggested answer: </span><span className="font-semibold">{q.sampleAnswer || 'Review the question guidance.'}</span></p>
+                    ) : (
+                      <p><span style={{ color: 'var(--text-secondary)' }}>Correct answer: </span><span className="font-semibold" style={{ color: 'var(--status-success)' }}>{q.options[q.correctIndex]}</span></p>
+                    )}
                   </div>
 
                   <p
@@ -498,7 +504,7 @@ export const StudentAssessments: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Assessment Centre</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Timed aptitude, technical MCQ, and programming benchmarks with automated grading and topic analytics.
+Timed aptitude, technical, programming, and HR assessments with MCQ scoring and written-response practice.
           </p>
         </div>
 
@@ -509,7 +515,7 @@ export const StudentAssessments: React.FC = () => {
             borderColor: 'var(--border-color)',
           }}
         >
-          {(['All', 'Aptitude', 'Technical MCQ', 'Programming'] as const).map((cat) => (
+          {(['All', 'Aptitude', 'Technical MCQ', 'Programming', 'HR'] as const).map((cat) => (
             <button
               key={cat}
               type="button"

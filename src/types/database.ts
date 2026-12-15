@@ -128,13 +128,15 @@ export type Database = {
         Row: {
           assessment_id: string
           code_snippet: string | null
-          correct_index: number
+          correct_index: number | null
           created_at: string
           explanation: string
           id: string
-          options: string[]
+          options: string[] | null
           order_index: number
           question: string
+          question_type: string
+          sample_answer: string | null
           topic: string
           updated_at: string
         }
@@ -142,26 +144,30 @@ export type Database = {
         Insert: {
           assessment_id: string
           code_snippet?: string | null
-          correct_index: number
+          correct_index?: number | null
           created_at?: string
           explanation: string
           id?: string
-          options: string[]
+          options?: string[] | null
           order_index?: number
           question: string
+          question_type?: string
+          sample_answer?: string | null
           topic: string
           updated_at?: string
         }
         Update: {
           assessment_id?: string
           code_snippet?: string | null
-          correct_index?: number
+          correct_index?: number | null
           created_at?: string
           explanation?: string
           id?: string
-          options?: string[]
+          options?: string[] | null
           order_index?: number
           question?: string
+          question_type?: string
+          sample_answer?: string | null
           topic?: string
           updated_at?: string
         }

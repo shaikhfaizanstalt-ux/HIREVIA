@@ -19,7 +19,7 @@ export type WorkMode = 'Remote' | 'Hybrid' | 'On-site';
 
 export type AccountStatus = 'Active' | 'Suspended';
 
-export type AssessmentCategory = 'Aptitude' | 'Technical MCQ' | 'Programming';
+export type AssessmentCategory = 'Aptitude' | 'Technical MCQ' | 'Programming' | 'HR';
 
 export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
@@ -110,6 +110,8 @@ export interface AssessmentQuestion {
   id: string;
   question: string;
   codeSnippet?: string;
+  questionType?: 'multiple_choice' | 'text_answer';
+  sampleAnswer?: string;
   options: string[];
   correctIndex: number;
   explanation: string;
@@ -137,7 +139,7 @@ export interface AssessmentAttempt {
   score: number;
   totalQuestions: number;
   timeTakenSeconds: number;
-  answers: Record<string, number>;
+  answers: Record<string, number | string>;
   topicBreakdown: {
     topic: string;
     correct: number;
