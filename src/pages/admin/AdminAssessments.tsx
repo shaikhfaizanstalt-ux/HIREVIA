@@ -310,7 +310,7 @@ export const AdminAssessments: React.FC = () => {
                       <textarea
                         value={question.codeSnippet}
                         onChange={(e) => updateQuestion(questionIndex, { codeSnippet: e.target.value })}
-                        placeholder={'def add(a, b):\\n    return a + b\\n\\nprint(add(5, 3))'}
+                        placeholder={'def add(a, b):\n    return a + b\n\nprint(add(5, 3))'}
                         rows={6}
                         spellCheck={false}
                         aria-label={`Question ${questionIndex + 1} code snippet`}
