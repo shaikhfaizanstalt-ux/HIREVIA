@@ -91,6 +91,7 @@ export const AdminAssessments: React.FC = () => {
         id: `q-custom-${Date.now()}-${index}`,
         topic: category,
         question: question.question.trim(),
+        codeSnippet: question.codeSnippet.trim() ? question.codeSnippet : undefined,
         options: question.options.map((option) => option.trim()),
         correctIndex: question.correctIndex,
         explanation: question.explanation.trim() || 'No explanation provided.',
