@@ -75,7 +75,7 @@ export const AdminAssessments: React.FC = () => {
       !question.question.trim() || (question.questionType === 'multiple_choice' && question.options.some((option) => !option.trim())) || (question.questionType === 'text_answer' && !question.sampleAnswer.trim())
     );
     if (incompleteIndex !== -1) {
-      pushToast(`Complete the question and all four options for Question ${incompleteIndex + 1}.`, 'error');
+      pushToast(`Complete the question and its required answer fields for Question ${incompleteIndex + 1}.`, 'error');
       return;
     }
 
