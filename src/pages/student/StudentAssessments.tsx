@@ -353,6 +353,7 @@ export const StudentAssessments: React.FC = () => {
   if (reviewAttempt) {
     const sourceAssessment = assessments.find((a) => a.id === reviewAttempt.assessmentId);
     const pct = reviewAttempt.totalQuestions > 0 ? Math.round((reviewAttempt.score / reviewAttempt.totalQuestions) * 100) : 0;
+    const writtenQuestionCount = sourceAssessment?.questions.filter((question) => question.questionType === 'text_answer').length || 0;
 
     return (
       <div className="space-y-6 max-w-4xl">
@@ -403,11 +404,12 @@ export const StudentAssessments: React.FC = () => {
           </div>
           <div>
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Final Score
+              Auto-graded MCQ Score
             </span>
             <p className="text-2xl font-bold font-mono tabular-nums mt-0.5" style={{ color: 'var(--accent-primary)' }}>
               {reviewAttempt.score} / {reviewAttempt.totalQuestions} ({pct}%)
             </p>
+            {writtenQuestionCount > 0 && <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)' }}>{writtenQuestionCount} written response{writtenQuestionCount === 1 ? '' : 's'} saved · not included in automatic scoring</p>}
           </div>
           <div>
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
