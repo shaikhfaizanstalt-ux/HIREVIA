@@ -1271,7 +1271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         score: saved.score,
         totalQuestions: saved.total_questions,
         timeTakenSeconds: saved.time_taken_seconds,
-        answers: saved.answers as Record<string, number>,
+        answers: saved.answers as Record<string, number | string>,
         topicBreakdown: saved.topic_breakdown as AssessmentAttempt['topicBreakdown'],
         completedAt: saved.completed_at,
       };
