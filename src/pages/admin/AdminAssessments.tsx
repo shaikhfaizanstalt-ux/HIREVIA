@@ -1,8 +1,22 @@
 import React, { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { useApp } from '../../context/AppContext';
 import { AssessmentCategory, DifficultyLevel } from '../../types';
+
+interface DraftQuestion {
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation: string;
+}
+
+const createDraftQuestion = (): DraftQuestion => ({
+  question: '',
+  options: ['', '', '', ''],
+  correctIndex: 0,
+  explanation: '',
+});
 
 export const AdminAssessments: React.FC = () => {
   const { assessments, toggleAssessmentActive, addAssessment, pushToast } = useApp();
@@ -13,55 +27,73 @@ export const AdminAssessments: React.FC = () => {
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('Intermediate');
   const [duration, setDuration] = useState('10');
   const [description, setDescription] = useState('');
-  const [qText, setQText] = useState('');
-  const [optA, setOptA] = useState('');
-  const [optB, setOptB] = useState('');
-  const [optC, setOptC] = useState('');
-  const [optD, setOptD] = useState('');
-  const [correctIndex, setCorrectIndex] = useState(0);
-  const [explanation, setExplanation] = useState('');
+  const [questions, setQuestions] = useState<DraftQuestion[]>([createDraftQuestion()]);
   const [isSaving, setIsSaving] = useState(false);
+
+  const updateQuestion = (index: number, patch: Partial<DraftQuestion>) => {
+    setQuestions((current) => current.map((question, questionIndex) =>
+      questionIndex === index ? { ...question, ...patch } : question
+    ));
+  };
+
+  const updateOption = (questionIndex: number, optionIndex: number, value: string) => {
+    setQuestions((current) => current.map((question, index) => {
+      if (index !== questionIndex) return question;
+      const options = [...question.options] as DraftQuestion['options'];
+      options[optionIndex] = value;
+      return { ...question, options };
+    }));
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setCategory('Technical MCQ');
+    setDifficulty('Intermediate');
+    setDuration('10');
+    setDescription('');
+    setQuestions([createDraftQuestion()]);
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !qText.trim() || !optA.trim() || !optB.trim()) {
-      pushToast('Provide an assessment title, question prompt, and answer options.', 'error');
+    const minutes = Number(duration);
+    if (!title.trim()) {
+      pushToast('Enter an assessment title.', 'error');
       return;
     }
+    if (!Number.isInteger(minutes) || minutes < 2 || minutes > 90) {
+      pushToast('Assessment duration must be between 2 and 90 minutes.', 'error');
+      return;
+    }
+    const incompleteIndex = questions.findIndex((question) =>
+      !question.question.trim() || question.options.some((option) => !option.trim())
+    );
+    if (incompleteIndex !== -1) {
+      pushToast(`Complete the question and all four options for Question ${incompleteIndex + 1}.`, 'error');
+      return;
+    }
+
     setIsSaving(true);
     const saved = await addAssessment({
       title: title.trim(),
       category,
       difficulty,
-      durationMinutes: Number(duration) || 10,
+      durationMinutes: minutes,
       description: description.trim() || 'Custom platform benchmark assessment.',
       isActive: true,
-      questions: [
-        {
-          id: `q-custom-${Date.now()}`,
-          topic: category,
-          question: qText.trim(),
-          options: [
-            optA.trim(),
-            optB.trim(),
-            optC.trim() || 'None of the above',
-            optD.trim() || 'All of the above',
-          ],
-          correctIndex,
-          explanation: explanation.trim() || 'Verified by platform assessment review.',
-        },
-      ],
+      questions: questions.map((question, index) => ({
+        id: `q-custom-${Date.now()}-${index}`,
+        topic: category,
+        question: question.question.trim(),
+        options: question.options.map((option) => option.trim()),
+        correctIndex: question.correctIndex,
+        explanation: question.explanation.trim() || 'No explanation provided.',
+      })),
     });
     setIsSaving(false);
     if (!saved) return;
     setModalOpen(false);
-    setTitle('');
-    setQText('');
-    setOptA('');
-    setOptB('');
-    setOptC('');
-    setOptD('');
-    setExplanation('');
+    resetForm();
   };
 
   return (
@@ -77,10 +109,7 @@ export const AdminAssessments: React.FC = () => {
           type="button"
           onClick={() => setModalOpen(true)}
           className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-          style={{
-            backgroundColor: 'var(--accent-primary)',
-            color: 'var(--accent-contrast)',
-          }}
+          style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
         >
           <Plus className="w-4 h-4" />
           <span>New Assessment</span>
@@ -113,16 +142,12 @@ export const AdminAssessments: React.FC = () => {
                 {asm.questions.length} Questions · {asm.durationMinutes} min
               </p>
             </div>
-
             <div className="pt-3 border-t flex justify-end" style={{ borderColor: 'var(--border-color)' }}>
               <button
                 type="button"
                 onClick={() => toggleAssessmentActive(asm.id)}
                 className="rounded-lg border px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-secondary)',
-                  borderColor: 'var(--border-color)',
-                }}
+                style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
               >
                 {asm.isActive ? 'Pause Assessment' : 'Activate Assessment'}
               </button>
@@ -134,18 +159,20 @@ export const AdminAssessments: React.FC = () => {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div
-            className="w-full max-w-xl rounded-xl border p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-2xl rounded-xl border p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             style={{
               backgroundColor: 'var(--bg-card)',
               borderColor: 'var(--border-color)',
               boxShadow: 'var(--shadow-elevated)',
             }}
           >
-            <div
-              className="flex items-center justify-between pb-3 border-b"
-              style={{ borderColor: 'var(--border-color)' }}
-            >
-              <h2 className="text-lg font-bold">Create Platform Assessment</h2>
+            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border-color)' }}>
+              <div>
+                <h2 className="text-lg font-bold">Create Platform Assessment</h2>
+                <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                  Add all questions before publishing.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -157,26 +184,23 @@ export const AdminAssessments: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="space-y-3.5">
+            <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                  Title
-                </label>
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Title</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. SQL Query Optimization Quiz"
+                  required
                   className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
                   style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    Category
-                  </label>
+                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as AssessmentCategory)}
@@ -189,9 +213,7 @@ export const AdminAssessments: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    Difficulty
-                  </label>
+                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Difficulty</label>
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
@@ -204,15 +226,14 @@ export const AdminAssessments: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    Minutes
-                  </label>
+                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Minutes</label>
                   <input
                     type="number"
                     min="2"
                     max="90"
                     value={duration}
                     onChange={(e) => setDuration(e.target.value)}
+                    required
                     className="w-full rounded-lg border px-3 py-2 text-xs tabular-nums outline-none"
                     style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
                   />
@@ -220,9 +241,7 @@ export const AdminAssessments: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                  Description
-                </label>
+                <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Description</label>
                 <input
                   type="text"
                   value={description}
@@ -233,84 +252,103 @@ export const AdminAssessments: React.FC = () => {
                 />
               </div>
 
-              <div className="pt-2 border-t space-y-3" style={{ borderColor: 'var(--border-color)' }}>
-                <p className="text-xs font-bold">Starter Question</p>
-                <input
-                  type="text"
-                  value={qText}
-                  onChange={(e) => setQText(e.target.value)}
-                  placeholder="Question prompt"
-                  className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
-                  style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={optA}
-                    onChange={(e) => setOptA(e.target.value)}
-                    placeholder="Option A"
-                    className="rounded-lg border px-3 py-2 text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                  />
-                  <input
-                    type="text"
-                    value={optB}
-                    onChange={(e) => setOptB(e.target.value)}
-                    placeholder="Option B"
-                    className="rounded-lg border px-3 py-2 text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                  />
-                  <input
-                    type="text"
-                    value={optC}
-                    onChange={(e) => setOptC(e.target.value)}
-                    placeholder="Option C"
-                    className="rounded-lg border px-3 py-2 text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                  />
-                  <input
-                    type="text"
-                    value={optD}
-                    onChange={(e) => setOptD(e.target.value)}
-                    placeholder="Option D"
-                    className="rounded-lg border px-3 py-2 text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                      Correct Option
-                    </label>
-                    <select
-                      value={correctIndex}
-                      onChange={(e) => setCorrectIndex(Number(e.target.value))}
-                      className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
-                      style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                    >
-                      <option value={0}>Option A</option>
-                      <option value={1}>Option B</option>
-                      <option value={2}>Option C</option>
-                      <option value={3}>Option D</option>
-                    </select>
+                    <h3 className="text-sm font-bold">Questions ({questions.length})</h3>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                      Each question has four options and one correct answer.
+                    </p>
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                      Explanation
-                    </label>
-                    <input
-                      type="text"
-                      value={explanation}
-                      onChange={(e) => setExplanation(e.target.value)}
-                      placeholder="Why this answer is correct"
-                      className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
-                      style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuestions((current) => [...current, createDraftQuestion()])}
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Question
+                  </button>
                 </div>
+
+                {questions.map((question, questionIndex) => (
+                  <section
+                    key={questionIndex}
+                    className="rounded-lg border p-3 sm:p-4 space-y-3"
+                    style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold">Question {questionIndex + 1}</h4>
+                      {questions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setQuestions((current) => current.filter((_, index) => index !== questionIndex))}
+                          aria-label={`Remove question ${questionIndex + 1}`}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs cursor-pointer"
+                          style={{ color: 'var(--danger, #dc6464)' }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Remove
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Question prompt</label>
+                      <textarea
+                        value={question.question}
+                        onChange={(e) => updateQuestion(questionIndex, { question: e.target.value })}
+                        placeholder="Enter the question"
+                        rows={2}
+                        required
+                        className="w-full rounded-lg border px-3 py-2 text-sm outline-none resize-y"
+                        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {question.options.map((option, optionIndex) => (
+                        <input
+                          key={optionIndex}
+                          type="text"
+                          value={option}
+                          onChange={(e) => updateOption(questionIndex, optionIndex, e.target.value)}
+                          placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
+                          aria-label={`Question ${questionIndex + 1}, option ${String.fromCharCode(65 + optionIndex)}`}
+                          required
+                          className="rounded-lg border px-3 py-2 text-xs outline-none"
+                          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+                        />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Correct Option</label>
+                        <select
+                          value={question.correctIndex}
+                          onChange={(e) => updateQuestion(questionIndex, { correctIndex: Number(e.target.value) })}
+                          className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
+                          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+                        >
+                          <option value={0}>Option A</option>
+                          <option value={1}>Option B</option>
+                          <option value={2}>Option C</option>
+                          <option value={3}>Option D</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Explanation (optional)</label>
+                        <input
+                          type="text"
+                          value={question.explanation}
+                          onChange={(e) => updateQuestion(questionIndex, { explanation: e.target.value })}
+                          placeholder="Why this answer is correct"
+                          className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
+                          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}
+                        />
+                      </div>
+                    </div>
+                  </section>
+                ))}
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -323,12 +361,9 @@ export const AdminAssessments: React.FC = () => {
                   type="submit"
                   disabled={isSaving}
                   className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  style={{
-                    backgroundColor: 'var(--accent-primary)',
-                    color: 'var(--accent-contrast)',
-                  }}
+                  style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
                 >
-                  {isSaving ? 'Publishing…' : 'Publish Assessment'}
+                  {isSaving ? 'Publishing…' : `Publish Assessment · ${questions.length} Question${questions.length === 1 ? '' : 's'}`}
                 </button>
               </div>
             </form>
