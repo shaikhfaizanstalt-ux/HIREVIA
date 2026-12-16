@@ -85,9 +85,6 @@ Deno.serve(async (request: Request) => {
 
     if (exactMatches.length === 1) {
       const existing = exactMatches[0];
-      if (pending && existing.role !== pending.role) {
-        return respond({ error: "An existing Hirevia account uses this email with a different role. Sign in using the existing-account migration process." }, 409, origin);
-      }
       if (existing.account_status !== "Active") {
         return respond({ error: "This Hirevia account is inactive. Contact a platform administrator." }, 403, origin);
       }
