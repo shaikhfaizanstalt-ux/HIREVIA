@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { StatusIndicator } from '../../components/StatusIndicator';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
 
 export const StudentProfile: React.FC = () => {
   const { activeStudent, updateStudentProfile, pushToast, session } = useApp();
