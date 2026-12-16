@@ -27,7 +27,7 @@ const actionCodeSettings = () => ({
 
 const PENDING_REGISTRATION_KEY = 'hirevia.firebase.pending-registration';
 
-type PendingRegistration = Omit<FirebaseRegistrationInput, 'password' | 'email'>;
+type PendingRegistration = Omit<FirebaseRegistrationInput, 'password'>;
 
 async function completeFirebaseProvisioning(user: User): Promise<{
   profileId: string;
@@ -83,6 +83,7 @@ export async function firebaseRegister(input: FirebaseRegistrationInput): Promis
   // Retain only non-secret onboarding fields until email verification. The
   // server derives UID/email from the verified token and validates every field.
   const pending: PendingRegistration = {
+    email: input.email.trim().toLowerCase(),
     name: input.name.trim(),
     role: input.role,
     organization: input.organization.trim(),
