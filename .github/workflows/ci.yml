@@ -35,4 +35,5 @@ jobs:
       - name: Type-check Firebase Supabase Edge Functions
         run: |
           deno check supabase/functions/firebase-link-account/index.ts
+          deno check supabase/functions/firebase-save-pending-registration/index.ts
           deno check supabase/functions/firebase-provision-account/index.ts
