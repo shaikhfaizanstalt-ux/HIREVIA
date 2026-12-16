@@ -27,7 +27,7 @@ export const AdminAITopicReview: React.FC = () => {
     if (error) pushToast('Could not load AI topic reviews: ' + error.message, 'error');
     else setTopics((data || []) as ReviewTopic[]);
     setLoading(false);
-  }, [pushToast]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
