@@ -70,7 +70,7 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE p.prokind IN ('f', 'p')
-      AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'extensions')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'extensions', 'auth')
       AND NOT (n.nspname = 'public' AND p.proname = 'current_profile_id')
       AND pg_get_functiondef(p.oid) ILIKE '%auth.uid()%'
       AND NOT EXISTS (
