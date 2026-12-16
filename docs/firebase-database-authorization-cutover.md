@@ -23,9 +23,16 @@ This allows a mixed-auth transition after the migration is applied. Do not remov
 
 This migration is committed to the feature branch only. It has NOT been applied to the production Supabase database. Before applying it, run it against a disposable Supabase branch/project and run the full authorization regression suite for student, recruiter, and admin accounts, including Storage uploads/downloads and all SECURITY DEFINER RPCs.
 
-## Known prerequisite
+## Required migration order
 
-The additive mapping migration `20261215120000_add_firebase_identity_bridge.sql` must run first.
+Apply these migrations in timestamp order in a disposable test project first:
+
+1. `20261215120000_add_firebase_identity_bridge.sql` — creates the protected Firebase UID mapping and resolver.
+2. `20261216120000_firebase_profile_identity_authorization.sql` — updates RLS policies and custom routines to resolve Firebase UIDs to the stable HIREVIA profile UUID.
+3. `20261216143000_provision_firebase_accounts.sql` — adds the service-role-only account provisioning RPC.
+4. `20261216150000_detach_profiles_from_supabase_auth.sql` — removes the `profiles.id -> auth.users.id` foreign key while preserving all existing profile UUIDs and dependent records. This is necessary because new Firebase users do not have corresponding Supabase Auth rows. The live schema was inspected read-only and the FK was confirmed as `profiles_id_fkey`.
+
+Do not call either Edge Function until all four migrations have been applied successfully in the target test environment. The FK removal is an intentional identity-provider decoupling; do not attempt to restore the FK while Firebase-only profiles exist.
 
 ## No deployment or billing changes
 
