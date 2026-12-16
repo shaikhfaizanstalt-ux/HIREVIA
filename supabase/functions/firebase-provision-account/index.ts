@@ -71,7 +71,7 @@ Deno.serve(async (request: Request) => {
     const { data: existingProfiles, error: profileLookupError } = await db
       .from("profiles")
       .select("id, role, account_status, email")
-      .ilike("email", normalizedEmail);
+      .eq("email", normalizedEmail);
     if (profileLookupError) throw profileLookupError;
     if ((existingProfiles ?? []).length > 1) {
       return respond({ error: "More than one Hirevia profile matches this email. Contact support; no accounts were merged." }, 409, origin);
