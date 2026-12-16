@@ -13,7 +13,8 @@ import {
 import { DashboardLayout, NavItem } from '../../components/DashboardLayout';
 import { RoleSettingsView } from '../../components/RoleSettingsView';
 import { useApp } from '../../context/AppContext';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
+import { auth } from '../../lib/firebase';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminAssessments } from './AdminAssessments';
 import { AdminDashboard } from './AdminDashboard';
@@ -29,9 +30,9 @@ export const AdminShell: React.FC = () => {
   useEffect(() => {
     let active = true;
     const verifyAdminAccess = async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { if (active) setAccessState('denied'); return; }
-      const { data: profile, error } = await supabase.from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
+      const user = auth.currentUser;
+      if (!user?.email) { if (active) setAccessState('denied'); return; }
+      const { data: profile, error } = await supabase.from('profiles').select('id, role, account_status').eq('email', user.email.toLowerCase()).maybeSingle();
       if (active) setAccessState(!error && profile?.role === 'admin' && profile.account_status === 'Active' ? 'allowed' : 'denied');
     };
     void verifyAdminAccess();
