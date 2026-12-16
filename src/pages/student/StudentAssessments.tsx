@@ -18,7 +18,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useApp } from '../../context/AppContext';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
 import { AssessmentAttempt, AssessmentCategory, AssessmentItem, AssessmentQuestion } from '../../types';
 
 export const StudentAssessments: React.FC = () => {
