@@ -42,7 +42,7 @@ export const OwnerDashboard: React.FC = () => {
     mountedRef.current = true;
     const user = auth.currentUser;
     if (user?.email) {
-      void supabase.from('profiles').select('id').eq('email', user.email.toLowerCase()).maybeSingle().then(({ data, error: profileError }) => {
+      void supabase.from('profiles').select('id').eq('email', user.email.trim().toLowerCase()).maybeSingle().then(({ data, error: profileError }) => {
         if (!mountedRef.current) return;
         if (profileError) setError('Could not verify the current account. Refresh and try again.');
         else setCurrentUserId(data?.id || '');
