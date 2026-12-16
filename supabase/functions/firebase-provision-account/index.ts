@@ -51,7 +51,8 @@ Deno.serve(async (request: Request) => {
       return respond({ error: "Invalid registration details." }, 400, origin);
     }
     const { email, role, name, organization, extra = "" } = body;
-    if (typeof email !== "string" || email.trim().toLowerCase() !== decoded.email.trim().toLowerCase() ||\n        !["student", "recruiter"].includes(role) ||
+    if (typeof email !== "string" || email.trim().toLowerCase() !== decoded.email.trim().toLowerCase() ||
+        !["student", "recruiter"].includes(role) ||
         typeof name !== "string" || typeof organization !== "string" ||
         typeof extra !== "string" || !name.trim() || !organization.trim() ||
         name.length > 120 || organization.length > 180 || extra.length > 180) {
