@@ -36,7 +36,7 @@ export const StudentAIPreparation: React.FC = () => {
       setItems((data || []) as TopicRecord[]);
     }
     setLoading(false);
-  }, [session?.userId, pushToast]);
+  }, [session?.userId]);
 
   useEffect(() => { void loadTopics(); }, [loadTopics]);
 
