@@ -5,6 +5,7 @@ import {
   Briefcase,
   ClipboardCheck,
   BookOpen,
+  BrainCircuit,
   FileCheck2,
   LayoutDashboard,
   Settings,
@@ -18,6 +19,7 @@ import { StudentAssessments } from './StudentAssessments';
 import { StudentDashboard } from './StudentDashboard';
 import { StudentJobs } from './StudentJobs';
 import { StudentInterviewPrep } from './StudentInterviewPrep';
+import { StudentAIPreparation } from './StudentAIPreparation';
 import { StudentNotifications } from './StudentNotifications';
 import { StudentProfile } from './StudentProfile';
 
@@ -34,6 +36,7 @@ export const StudentShell: React.FC = () => {
     { label: 'My Applications', to: '/student/applications', icon: FileCheck2 },
     { label: 'Assessments', to: '/student/assessments', icon: ClipboardCheck },
     { label: 'Interview Prep', to: '/student/interview-prep', icon: BookOpen },
+    { label: 'AI Preparation', to: '/student/ai-preparation', icon: BrainCircuit },
     { label: 'Notifications', to: '/student/notifications', icon: Bell, badge: unreadCount },
     { label: 'Settings', to: '/student/settings', icon: Settings },
   ];
@@ -47,6 +50,7 @@ export const StudentShell: React.FC = () => {
         <Route path="applications" element={<StudentApplications />} />
         <Route path="assessments" element={<StudentAssessments />} />
         <Route path="interview-prep" element={<StudentInterviewPrep />} />
+        <Route path="ai-preparation" element={<StudentAIPreparation />} />
         <Route path="notifications" element={<StudentNotifications />} />
         <Route path="settings" element={<RoleSettingsView role="student" />} />
       </Routes>
