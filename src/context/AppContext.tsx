@@ -1309,8 +1309,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only a platform administrator can publish assessments.', 'error');
         return false;
       }
-      const { data: authData } = await firebaseSupabase.auth.getUser();
-      if (!authData.user || authData.user.id !== session.userId) {
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser || !session.userId) {
         pushToast('Your administrator session could not be confirmed.', 'error');
         return false;
       }
@@ -1483,7 +1483,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     const { data: adminProfile, error: adminError } = await firebaseSupabase
-      .from('profiles').select('role, account_status').eq('id', authData.user.id).maybeSingle();
+      .from('profiles').select('role, account_status').eq('id', session.userId).maybeSingle();
     if (adminError || adminProfile?.role !== 'admin' || adminProfile.account_status !== 'Active') {
       pushToast('Active administrator permissions could not be confirmed.', 'error');
       return;
@@ -1511,7 +1511,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const company = state.companies.find((item) => item.id === companyId);
     if (!company) return;
     const nextVerified = !company.verified;
-    const { data: authData, error: authError } = await firebaseSupabase.auth.getUser();
+    const firebaseUser = auth.currentUser;
     if (!firebaseUser || !session.userId) {
       pushToast('Your administrator session could not be confirmed.', 'error');
       return;
@@ -1533,8 +1533,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const college = state.colleges.find((item) => item.id === collegeId);
     if (!college) return;
     const nextVerified = !college.verified;
-    const { data: authData, error: authError } = await firebaseSupabase.auth.getUser();
-    if (authError || !authData.user || authData.user.id !== session.userId) {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser || !session.userId) {
       pushToast('Your administrator session could not be confirmed.', 'error');
       return;
     }
