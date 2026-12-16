@@ -25,6 +25,8 @@ declare
   matched_company_id uuid;
   company_initials text;
   existing_link public.firebase_identity_links%rowtype;
+  existing_email text;
+  existing_status text;
 begin
   if p_firebase_uid is null or length(btrim(p_firebase_uid)) = 0 then
     raise exception using errcode = '22023', message = 'Firebase UID is required.';
@@ -54,10 +56,20 @@ begin
    where l.firebase_uid = p_firebase_uid;
 
   if found then
-    select p.id, p.role into profile_id, profile_role
+    select p.id, p.role, p.email, p.account_status
+      into profile_id, profile_role, existing_email, existing_status
       from public.profiles p where p.id = existing_link.profile_id;
     if profile_id is null then
       raise exception using errcode = '23503', message = 'Existing Firebase identity mapping is invalid.';
+    end if;
+    if lower(btrim(coalesce(existing_email, ''))) <> normalized_email then
+      raise exception using errcode = '23505', message = 'This Firebase identity is already linked to a different email.';
+    end if;
+    if existing_status is distinct from 'Active' then
+      raise exception using errcode = '42501', message = 'This Hirevia account is inactive.';
+    end if;
+    if profile_role is distinct from lower(p_role) then
+      raise exception using errcode = '23514', message = 'The existing Hirevia account role does not match this registration.';
     end if;
     return next;
     return;
