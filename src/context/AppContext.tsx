@@ -21,7 +21,7 @@ import {
   UserRole,
   AppNotification,
 } from '../types';
-import { firebaseSupabase } from '../lib/firebaseSupabase';
+import { firebaseSupabase } from '../lib/supabase';
 import { auth } from '../lib/firebase';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { firebaseSignIn, firebaseRegister, firebaseSignOutUser } from '../services/firebaseAuthService';
