@@ -88,12 +88,6 @@ begin
      order by c.verified desc, c.created_at asc
      limit 1;
 
-    if matched_college_id is null then
-      raise exception using
-        errcode = '22023',
-        message = 'The college or university entered was not found in the Hirevia directory. Select the exact listed institution or contact support.';
-    end if;
-
     insert into public.students(
       profile_id, college_id, name, email, department,
       graduation_year, cgpa, eligible_for_drives, account_status
