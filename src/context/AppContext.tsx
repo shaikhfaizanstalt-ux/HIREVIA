@@ -23,7 +23,7 @@ import {
 } from '../types';
 import { firebaseSupabase } from '../lib/firebaseSupabase';
 import { auth } from '../lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { firebaseSignIn, firebaseRegister, firebaseSignOutUser } from '../services/firebaseAuthService';
 import { updateOwnStudentProfile } from '../services/studentService';
 import { updateOwnCompanyProfile } from '../services/companyService';
@@ -293,11 +293,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [session?.role, session?.userId]);
 
-  // Supabase owns session persistence. Restore the authenticated profile on startup
-  // and keep the app session synchronized with sign-in/sign-out events.
+  // Firebase owns session persistence. Resolve the linked Hirevia profile and
+  // keep the app session synchronized with Firebase sign-in/sign-out events.
   useEffect(() => {
     let active = true;
-    const applyUserSession = async (user: { id: string; email?: string } | null) => {
+    const applyUserSession = async (user: FirebaseUser | null) => {
       if (!user) {
         if (active) {
           setSession(null);
@@ -310,11 +310,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setLiveStudent(null);
       setLiveCompany(null);
-      const { data, error } = await firebaseSupabase
-        .from('profiles')
-        .select('id, role, full_name, email, account_status')
-        .eq('email', (user.email || '').trim().toLowerCase())
-        .maybeSingle();
+      let data: any = null;
+      let error: any = null;
+      // Firebase's auth-state event can fire before the server-side identity link
+      // and authenticated Postgres claim are ready. Retry briefly during sign-in.
+      for (let attempt = 0; attempt < 15 && active; attempt += 1) {
+        if (attempt > 0) {
+          await user.getIdToken(true);
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
+        }
+        const result = await firebaseSupabase
+          .from('profiles')
+          .select('id, role, full_name, email, account_status')
+          .eq('email', (user.email || '').trim().toLowerCase())
+          .maybeSingle();
+        data = result.data;
+        error = result.error;
+        if (data || !error) break;
+      }
 
       if (!active) return;
       if (error || !data) {
@@ -386,7 +399,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .maybeSingle();
         const { data: legacyRow, error: legacyError } = membership
           ? { data: null, error: null }
-          : await firebaseSupabase.from('companies').select('*').eq('profile_id', user.id).maybeSingle();
+          : await firebaseSupabase.from('companies').select('*').eq('profile_id', data.id).maybeSingle();
         const row = membership?.companies || legacyRow;
         const rowError = membershipError || legacyError;
         if (rowError) {
