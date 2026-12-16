@@ -1,0 +1,12 @@
+project_id = "iublrxjhjixalglonfka"
+
+# Firebase ID tokens are not Supabase Auth JWTs. Each handler performs
+# Firebase Admin verification, including issuer, audience and revocation.
+[functions.firebase-link-account]
+verify_jwt = false
+
+[functions.firebase-provision-account]
+verify_jwt = false
+
+[functions.firebase-save-pending-registration]
+verify_jwt = false
