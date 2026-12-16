@@ -50,8 +50,8 @@ Deno.serve(async (request: Request) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return respond({ error: "Invalid registration details." }, 400, origin);
     }
-    const { role, name, organization, extra = "" } = body;
-    if (!["student", "recruiter"].includes(role) ||
+    const { email, role, name, organization, extra = "" } = body;
+    if (typeof email !== "string" || email.trim().toLowerCase() !== decoded.email.trim().toLowerCase() ||\n        !["student", "recruiter"].includes(role) ||
         typeof name !== "string" || typeof organization !== "string" ||
         typeof extra !== "string" || !name.trim() || !organization.trim() ||
         name.length > 120 || organization.length > 180 || extra.length > 180) {
