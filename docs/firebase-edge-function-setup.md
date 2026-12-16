@@ -1,43 +1,41 @@
-# Firebase account-linking Edge Function
+# Firebase authentication Edge Function setup
 
-This function is intentionally limited to linking an already-existing HIREVIA profile. It does not create accounts, change roles, or alter profile data.
+The Firebase migration uses Supabase Edge Functions for server-side token verification, existing-profile linking, and new-account provisioning. No Firebase Cloud Functions or paid Firebase plan is required.
 
 ## Required Supabase Edge Function secrets
 
-Set these in the Supabase project's Edge Function secrets (never in Vite variables or Git):
+Configure in the intended test Supabase project first (never commit these values):
 
-- `FIREBASE_SERVICE_ACCOUNT_JSON`: JSON for a service account belonging to Firebase project `hirevia-3c9a6`, with permission to verify users and set Firebase custom claims.
-- `SUPABASE_SERVICE_ROLE_KEY`: the project's service-role key.
-- `APP_ALLOWED_ORIGIN`: the exact HIREVIA frontend origin, e.g. the production HTTPS origin (no wildcard).
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: service-account JSON for Firebase project `hirevia-3c9a6`, with permission to verify users and set custom claims.
+- `SUPABASE_SERVICE_ROLE_KEY`: the Supabase service-role key.
+- `APP_ALLOWED_ORIGIN`: exact HIREVIA frontend origin, HTTPS, no wildcard or trailing slash.
 
 Supabase provides `SUPABASE_URL` to deployed Edge Functions.
 
-## Flow
+## Functions
 
-1. The user signs into Firebase and completes Firebase email verification.
-2. The frontend sends the Firebase ID token as a Bearer token to this function.
-3. Firebase Admin verifies the token, project audience/issuer, revocation state, and verified email.
-4. The function requires exactly one existing profile with an exact normalized email match and Active account status.
-5. It creates the UID-to-existing-profile UUID mapping. Existing links to another profile or Firebase UID are rejected.
-6. It sets Firebase custom claim `role: authenticated` while preserving other custom claims.
-7. The frontend must force-refresh the Firebase ID token before using it with Supabase.
+- `firebase-save-pending-registration`: verifies the signed Firebase ID token and saves short-lived onboarding fields against its UID before email verification.
+- `firebase-provision-account`: requires a verified Firebase email, loads pending details by Firebase UID, links an exact existing profile or provisions a new student/recruiter profile, and sets the required custom claim.
+- `firebase-link-account`: retained for compatibility with the existing-account linking flow; verifies email and links exactly one active matching profile.
 
-## Free-tier / billing notes
+## API gateway JWT setting
 
-This uses a Supabase Edge Function, not Firebase Cloud Functions. It does not require enabling Firebase billing. Invocation and compute remain subject to the Supabase plan's current free quotas. Do not upgrade or enable paid usage as part of this work.
+Set `verify_jwt = false` for these Firebase-token functions only. Firebase ID tokens are not Supabase-issued JWTs, so Supabase's gateway cannot validate them. Each function performs Firebase Admin `verifyIdToken(token, true)`, checks the exact Firebase project issuer/audience, and checks the exact configured frontend origin. The save-pending endpoint intentionally allows `email_verified = false` because it runs before Firebase sends the verification email; it still requires a cryptographically verified, non-revoked Firebase ID token and stores data only under that token's UID. The final provisioning endpoint requires `email_verified = true`.
 
-## Deploy/configuration is deliberately not performed here
+Never disable internal token verification or gateway JWT verification globally.
 
-The function has not been deployed and no secrets have been configured. A project owner must add secrets and deploy after reviewing the code. Do not commit service-account JSON or service-role keys.
+## Database migrations
 
-## Security boundary
+Apply the documented five migrations in order only in a disposable/test project first. The pending registration table has RLS enabled and no browser grants; only `service_role` can access it. Do not apply production DDL as part of this code change.
 
-- Never trust client-provided email or role values.
-- Firebase Admin verification is authoritative.
-- New-account provisioning is deliberately not included yet; it requires a separate role-safe flow based on the existing signup trigger behavior.
-- Database RLS/storage policies still need a separate, comprehensive cutover to `current_profile_id()` before Firebase-only access can work.
+## Email
 
+Firebase Authentication sends its built-in verification and password-reset emails. It does not automatically send application-specific HIREVIA notifications. No separate email provider is configured in this stage.
 
-## Supabase function gateway JWT setting
+## Billing
 
-Deploy this function with Supabase gateway JWT verification disabled for this function only (`verify_jwt: false`). Firebase ID tokens are not Supabase-issued JWTs, so the gateway cannot validate them. This is safe only because the function itself performs Firebase Admin `verifyIdToken(token, true)`, checks the exact Firebase project issuer/audience, requires `email_verified`, and checks the exact configured frontend origin. Never disable internal token verification.
+These workflows use Supabase Edge Functions, not Firebase Cloud Functions. Supabase invocation and compute remain subject to the project's current plan quotas. Do not enable Firebase billing, upgrade a plan, or use paid services as part of this work.
+
+## Deployment
+
+No secrets have been configured and no Edge Function has been deployed. Configure and deploy only after reviewing and testing the migrations and functions in a separate test environment. Keep the production site and database unchanged until the full migration is approved.
