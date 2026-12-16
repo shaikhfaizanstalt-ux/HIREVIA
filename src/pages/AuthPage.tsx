@@ -108,8 +108,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         extra: regExtra.trim(),
       });
       if (result.needsEmailConfirmation) {
-        setRegSuccess('Your account request was received. Check your email and confirm the address before signing in.');
-        pushToast('Registration received. Email confirmation is required.', 'info');
+        setRegSuccess('Check your inbox for a Firebase verification email. Verify your address, then sign in with your new Firebase password.');
+        pushToast('Firebase email verification is required before you can sign in.', 'info');
       } else {
         setRegSuccess(`Account created for ${regName}. Opening your ${regRole} workspace...`);
         pushToast(`Welcome to Hirevia, ${regName}!`);
@@ -121,7 +121,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       if (normalized.includes('email rate limit') || normalized.includes('rate limit exceeded')) {
         setRegError('Too many emails have been requested for HireVia. Please wait before trying again, or contact support if the problem continues.');
       } else if (normalized.includes('already uses this email')) {
-        setRegError('A student record already exists for this email address. Please contact HireVia support so the existing record can be checked safely.');
+        setRegError('An existing HireVia profile uses this email. If the address is yours, verify it and sign in to link your existing profile. No existing profile data is replaced.');
       } else if (normalized.includes('database error saving new user')) {
         setRegError('HireVia could not complete account setup. No account should be used until registration succeeds. Please wait a moment and contact support if this continues.');
       } else {
