@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/database';
+import { auth as firebaseAuth } from './firebase';
 
 interface SupabaseEnvConfig {
   url: string;
@@ -63,7 +64,6 @@ export const legacySupabaseAuth: SupabaseClient<Database> = createClient<Databas
 );
 
 // All application database access must carry the Firebase ID token.
-import { auth as firebaseAuth } from './firebase';
 
 export const firebaseSupabase: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl,
