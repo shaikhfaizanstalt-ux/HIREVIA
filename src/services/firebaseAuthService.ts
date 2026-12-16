@@ -22,7 +22,7 @@ export interface FirebaseRegistrationInput {
 
 const actionCodeSettings = () => ({
   url: `${window.location.origin}/auth/callback`,
-  handleCodeInApp: false,
+  handleCodeInApp: true,
 });
 
 const PENDING_REGISTRATION_KEY = 'hirevia.firebase.pending-registration';
