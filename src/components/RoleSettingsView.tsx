@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
-import { supabase } from '../lib/supabase';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
+import { auth } from '../lib/firebase';
 
 interface RoleSettingsViewProps {
   role: UserRole;
@@ -31,15 +32,13 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
 
     setIsUpdatingPassword(true);
     try {
-      const { data: authData, error: reauthError } = await supabase.auth.signInWithPassword({
-        email: session.email,
-        password: currentPassword,
-      });
-      if (reauthError || !authData.user || authData.user.id !== session.userId) {
-        throw new Error('The current password could not be verified.');
+      const user = auth.currentUser;
+      if (!user || user.email?.toLowerCase() !== session.email.toLowerCase()) {
+        throw new Error('Your Firebase account could not be confirmed. Please sign in again.');
       }
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-      if (updateError) throw updateError;
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
       setCurrentPassword('');
       setNewPassword('');
       pushToast('Your account password was updated successfully.');
