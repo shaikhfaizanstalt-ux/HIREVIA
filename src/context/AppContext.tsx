@@ -308,6 +308,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         return;
       }
+      if (!user.emailVerified) {
+        if (active) {
+          setSession(null);
+          setAuthReady(true);
+          setLiveStudent(null);
+          setLiveCompany(null);
+          setState(DEFAULT_STATE);
+        }
+        return;
+      }
       setLiveStudent(null);
       setLiveCompany(null);
       let data: any = null;
