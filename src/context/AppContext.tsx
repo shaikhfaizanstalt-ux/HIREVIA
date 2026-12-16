@@ -326,7 +326,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .maybeSingle();
         data = result.data;
         error = result.error;
-        if (data || !error) break;
+        if (data) break;
       }
 
       if (!active) return;
