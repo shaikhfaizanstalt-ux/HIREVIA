@@ -36,3 +36,8 @@ The function has not been deployed and no secrets have been configured. A projec
 - Firebase Admin verification is authoritative.
 - New-account provisioning is deliberately not included yet; it requires a separate role-safe flow based on the existing signup trigger behavior.
 - Database RLS/storage policies still need a separate, comprehensive cutover to `current_profile_id()` before Firebase-only access can work.
+
+
+## Supabase function gateway JWT setting
+
+Deploy this function with Supabase gateway JWT verification disabled for this function only (`verify_jwt: false`). Firebase ID tokens are not Supabase-issued JWTs, so the gateway cannot validate them. This is safe only because the function itself performs Firebase Admin `verifyIdToken(token, true)`, checks the exact Firebase project issuer/audience, requires `email_verified`, and checks the exact configured frontend origin. Never disable internal token verification.
