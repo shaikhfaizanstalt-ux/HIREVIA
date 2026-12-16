@@ -25,40 +25,19 @@ const actionCodeSettings = () => ({
   handleCodeInApp: true,
 });
 
-const PENDING_REGISTRATION_KEY = 'hirevia.firebase.pending-registration';
-
-type PendingRegistration = Omit<FirebaseRegistrationInput, 'password'>;
-
 async function completeFirebaseProvisioning(user: User): Promise<{
   profileId: string;
   profileRole: 'student' | 'recruiter' | 'admin';
 }> {
-  const rawPending = window.localStorage.getItem(PENDING_REGISTRATION_KEY);
   const token = await user.getIdToken(true);
-
-  if (rawPending) {
-    let pending: PendingRegistration;
-    try { pending = JSON.parse(rawPending) as PendingRegistration; }
-    catch {
-      window.localStorage.removeItem(PENDING_REGISTRATION_KEY);
-      throw new Error('Saved registration details are invalid. Please contact Hirevia support.');
-    }
-    const { data, error } = await firebaseSupabase.functions.invoke('firebase-provision-account', {
-      body: pending,
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (error) throw new Error(error.message || 'Could not finish creating your Hirevia profile.');
-    if (!data?.created || typeof data.profileId !== 'string') throw new Error(data?.error || 'The server did not confirm account creation.');
-    window.localStorage.removeItem(PENDING_REGISTRATION_KEY);
-    await user.getIdToken(true);
-    return { profileId: data.profileId, profileRole: data.profileRole };
-  }
-
-  const { data, error } = await firebaseSupabase.functions.invoke('firebase-link-account', {
+  const { data, error } = await firebaseSupabase.functions.invoke('firebase-provision-account', {
+    body: {},
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (error) throw new Error(error.message || 'Could not link your existing Hirevia account.');
-  if (!data?.linked || typeof data.profileId !== 'string') throw new Error(data?.error || 'The server did not confirm account linking.');
+  if (error) throw new Error(error.message || 'Could not finish your Hirevia account setup.');
+  if (!data?.created || typeof data.profileId !== 'string') {
+    throw new Error(data?.error || 'The server did not confirm account setup.');
+  }
   await user.getIdToken(true);
   return { profileId: data.profileId, profileRole: data.profileRole };
 }
@@ -84,18 +63,24 @@ export async function firebaseRegister(input: FirebaseRegistrationInput): Promis
     input.password,
   );
 
-  await updateProfile(credential.user, { displayName: input.name.trim() });
-  // Retain only non-secret onboarding fields until email verification. The
-  // server derives UID/email from the verified token and validates every field.
-  const pending: PendingRegistration = {
-    email: input.email.trim().toLowerCase(),
-    name: input.name.trim(),
-    role: input.role,
-    organization: input.organization.trim(),
-    extra: input.extra.trim(),
-  };
-  window.localStorage.setItem(PENDING_REGISTRATION_KEY, JSON.stringify(pending));
   try {
+    await updateProfile(credential.user, { displayName: input.name.trim() });
+    // Persist onboarding data server-side, bound to the verified Firebase UID.
+    // This allows the verification link to be opened on another device.
+    const token = await credential.user.getIdToken(true);
+    const { data, error } = await firebaseSupabase.functions.invoke('firebase-save-pending-registration', {
+      body: {
+        email: input.email.trim().toLowerCase(),
+        name: input.name.trim(),
+        role: input.role,
+        organization: input.organization.trim(),
+        extra: input.extra.trim(),
+      },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (error) throw new Error(error.message || 'Could not securely save your registration details.');
+    if (!data?.saved) throw new Error(data?.error || 'The server did not confirm your registration details.');
+
     await sendEmailVerification(credential.user, actionCodeSettings());
   } finally {
     await firebaseSignOut(auth);
@@ -118,22 +103,7 @@ export async function firebaseCompleteEmailVerificationLinking(): Promise<{
     throw new Error('Your email address is not verified yet. Open the Firebase verification email first.');
   }
 
-  const token = await user.getIdToken(true);
-  const { data, error } = await firebaseSupabase.functions.invoke('firebase-link-account', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (error) throw new Error(error.message || 'Could not link your Hirevia account.');
-  if (!data?.linked || typeof data.profileId !== 'string') {
-    throw new Error(data?.error || 'The server did not confirm account linking.');
-  }
-
-  // The server has just installed the required Supabase Postgres role claim.
-  await user.getIdToken(true);
-  return {
-    profileId: data.profileId,
-    profileRole: data.profileRole,
-  };
+  return completeFirebaseProvisioning(user);
 }
 
 export async function firebaseChangePassword(newPassword: string): Promise<void> {
