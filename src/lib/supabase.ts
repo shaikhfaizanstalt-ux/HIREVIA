@@ -61,3 +61,24 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
     },
   }
 );
+
+// Separate Firebase-token client for staged migration testing. The existing
+// Supabase Auth client remains active until all RLS policies and app consumers
+// have been migrated and validated.
+import { auth as firebaseAuth } from './firebase';
+
+export const firebaseSupabase: SupabaseClient<Database> = createClient<Database>(
+  supabaseUrl,
+  supabasePublishableKey,
+  {
+    accessToken: async () => {
+      const user = firebaseAuth.currentUser;
+      return user ? user.getIdToken() : null;
+    },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  },
+);
