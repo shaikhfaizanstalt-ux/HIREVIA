@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
 import {
   BookOpen, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft,
   ChevronRight, Search,
