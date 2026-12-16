@@ -69,8 +69,13 @@ export async function firebaseSignIn(email: string, password: string): Promise<U
     await firebaseSignOut(auth);
     throw new Error('Please verify your email address using the link sent by Firebase before signing in.');
   }
-  await completeFirebaseProvisioning(credential.user);
-  return credential.user;
+  try {
+    await completeFirebaseProvisioning(credential.user);
+    return credential.user;
+  } catch (error) {
+    await firebaseSignOut(auth);
+    throw error;
+  }
 }
 export async function firebaseRegister(input: FirebaseRegistrationInput): Promise<void> {
   const credential = await createUserWithEmailAndPassword(
