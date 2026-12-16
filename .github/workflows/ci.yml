@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/firebase-auth-migration]
   pull_request:
     branches: [main]
 
