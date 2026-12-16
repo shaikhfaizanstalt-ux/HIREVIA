@@ -50,7 +50,7 @@ function validateSupabaseEnv(): SupabaseEnvConfig {
 const { url: supabaseUrl, publishableKey: supabasePublishableKey } =
   validateSupabaseEnv();
 
-export const supabase: SupabaseClient<Database> = createClient<Database>(
+export const legacySupabaseAuth: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl,
   supabasePublishableKey,
   {
@@ -62,9 +62,7 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
   }
 );
 
-// Separate Firebase-token client for staged migration testing. The existing
-// Supabase Auth client remains active until all RLS policies and app consumers
-// have been migrated and validated.
+// All application database access must carry the Firebase ID token.
 import { auth as firebaseAuth } from './firebase';
 
 export const firebaseSupabase: SupabaseClient<Database> = createClient<Database>(
@@ -82,3 +80,6 @@ export const firebaseSupabase: SupabaseClient<Database> = createClient<Database>
     },
   },
 );
+
+// Default export for database consumers: Firebase ID token -> Supabase RLS.
+export const supabase = firebaseSupabase;
