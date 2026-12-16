@@ -69,6 +69,15 @@ Deno.serve(async (request: Request) => {
     if (linkError) throw linkError;
     if (linked) return respond({ error: "This Firebase account is already linked to a Hirevia profile." }, 409, origin);
 
+    // Opportunistically purge expired onboarding rows without requiring a paid
+    // scheduler/cron service. The operation is safe because this function uses
+    // the service role and expiry is checked again during final provisioning.
+    const { error: cleanupError } = await db
+      .from("firebase_pending_registrations")
+      .delete()
+      .lt("expires_at", new Date().toISOString());
+    if (cleanupError) throw cleanupError;
+
     const pending = {
       firebase_uid: decoded.uid,
       email,
