@@ -64,6 +64,57 @@ Deno.serve(async (request: Request) => {
     if (!url || !key) throw new Error("Supabase server credentials are not configured.");
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
+    // Preserve existing HireVia accounts: a verified Firebase identity with
+    // the same exact normalized email is linked to its existing profile rather
+    // than creating a duplicate student/recruiter record.
+    const normalizedEmail = decoded.email.trim().toLowerCase();
+    const { data: existingProfiles, error: profileLookupError } = await db
+      .from("profiles")
+      .select("id, role, account_status, email")
+      .ilike("email", normalizedEmail);
+    if (profileLookupError) throw profileLookupError;
+    if ((existingProfiles ?? []).length > 1) {
+      return respond({ error: "More than one Hirevia profile matches this email. Contact support; no accounts were merged." }, 409, origin);
+    }
+
+    if ((existingProfiles ?? []).length === 1) {
+      const existing = existingProfiles![0];
+      if (existing.email?.trim().toLowerCase() !== normalizedEmail) {
+        return respond({ error: "The existing account email does not match exactly. Contact support." }, 409, origin);
+      }
+      if (existing.account_status !== "Active") {
+        return respond({ error: "This Hirevia account is inactive. Contact a platform administrator." }, 403, origin);
+      }
+      const { data: uidLink, error: uidLookupError } = await db
+        .from("firebase_identity_links").select("profile_id").eq("firebase_uid", decoded.uid).maybeSingle();
+      if (uidLookupError) throw uidLookupError;
+      if (uidLink && uidLink.profile_id !== existing.id) {
+        return respond({ error: "This Firebase account is already linked to a different Hirevia profile." }, 409, origin);
+      }
+      const { data: profileLink, error: linkLookupError } = await db
+        .from("firebase_identity_links").select("firebase_uid").eq("profile_id", existing.id).maybeSingle();
+      if (linkLookupError) throw linkLookupError;
+      if (profileLink && profileLink.firebase_uid !== decoded.uid) {
+        return respond({ error: "This Hirevia profile is already linked to a different Firebase account." }, 409, origin);
+      }
+      if (!uidLink && !profileLink) {
+        const { error: insertLinkError } = await db.from("firebase_identity_links").insert({
+          firebase_uid: decoded.uid,
+          profile_id: existing.id,
+        });
+        if (insertLinkError) throw insertLinkError;
+      }
+      const existingUser = await auth.getUser(decoded.uid);
+      await auth.setCustomUserClaims(decoded.uid, { ...(existingUser.customClaims ?? {}), role: "authenticated" });
+      return respond({
+        created: true,
+        linkedExisting: true,
+        profileId: existing.id,
+        profileRole: existing.role,
+        refreshFirebaseToken: true,
+      }, 200, origin);
+    }
+
     const { data, error } = await db.rpc("provision_firebase_profile", {
       p_firebase_uid: decoded.uid,
       p_email: decoded.email,
