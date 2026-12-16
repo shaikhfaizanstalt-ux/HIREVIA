@@ -46,41 +46,47 @@ Deno.serve(async (request: Request) => {
       return respond({ error: "Verify your email address before completing registration." }, 403, origin);
     }
 
-    const body = await request.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return respond({ error: "Invalid registration details." }, 400, origin);
-    }
-    const { email, role, name, organization, extra = "" } = body;
-    if (typeof email !== "string" || email.trim().toLowerCase() !== decoded.email.trim().toLowerCase() ||
-        !["student", "recruiter"].includes(role) ||
-        typeof name !== "string" || typeof organization !== "string" ||
-        typeof extra !== "string" || !name.trim() || !organization.trim() ||
-        name.length > 120 || organization.length > 180 || extra.length > 180) {
-      return respond({ error: "Please provide a valid role, name, and organization." }, 400, origin);
-    }
-
     const url = Deno.env.get("SUPABASE_URL");
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) throw new Error("Supabase server credentials are not configured.");
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-
-    // Preserve existing HireVia accounts: a verified Firebase identity with
-    // the same exact normalized email is linked to its existing profile rather
-    // than creating a duplicate student/recruiter record.
     const normalizedEmail = decoded.email.trim().toLowerCase();
+
+    // Pending onboarding details are server-side, bound to this verified Firebase
+    // UID, and expire after 48 hours. No client-supplied role/profile data is trusted.
+    const { data: pending, error: pendingError } = await db
+      .from("firebase_pending_registrations")
+      .select("email, role, full_name, organization, extra, expires_at")
+      .eq("firebase_uid", decoded.uid)
+      .maybeSingle();
+    if (pendingError) throw pendingError;
+    const hasPending = Boolean(pending);
+    if (pending && new Date(pending.expires_at).getTime() <= Date.now()) {
+      await db.from("firebase_pending_registrations").delete().eq("firebase_uid", decoded.uid);
+      return respond({ error: "Your registration details expired. Please restart registration or contact support." }, 410, origin);
+    }
+    if (pending && (pending.email !== normalizedEmail ||
+        !["student", "recruiter"].includes(pending.role) ||
+        !pending.full_name?.trim() || !pending.organization?.trim())) {
+      return respond({ error: "Saved registration details do not match this verified account. Contact support." }, 409, origin);
+    }
+
+    // If no pending registration exists, this is an existing-account migration.
+    // Find exactly one matching profile and link it without changing its role/data.
     const { data: existingProfiles, error: profileLookupError } = await db
       .from("profiles")
       .select("id, role, account_status, email")
-      .eq("email", normalizedEmail);
+      .ilike("email", normalizedEmail);
     if (profileLookupError) throw profileLookupError;
-    if ((existingProfiles ?? []).length > 1) {
+    const exactMatches = (existingProfiles ?? []).filter((p) => p.email?.trim().toLowerCase() === normalizedEmail);
+    if (exactMatches.length > 1) {
       return respond({ error: "More than one Hirevia profile matches this email. Contact support; no accounts were merged." }, 409, origin);
     }
 
-    if ((existingProfiles ?? []).length === 1) {
-      const existing = existingProfiles![0];
-      if (existing.email?.trim().toLowerCase() !== normalizedEmail) {
-        return respond({ error: "The existing account email does not match exactly. Contact support." }, 409, origin);
+    if (exactMatches.length === 1) {
+      const existing = exactMatches[0];
+      if (pending && existing.role !== pending.role) {
+        return respond({ error: "An existing Hirevia account uses this email with a different role. Sign in using the existing-account migration process." }, 409, origin);
       }
       if (existing.account_status !== "Active") {
         return respond({ error: "This Hirevia account is inactive. Contact a platform administrator." }, 403, origin);
@@ -106,8 +112,12 @@ Deno.serve(async (request: Request) => {
       }
       const existingUser = await auth.getUser(decoded.uid);
       await auth.setCustomUserClaims(decoded.uid, { ...(existingUser.customClaims ?? {}), role: "authenticated" });
+      if (hasPending) {
+        await db.from("firebase_pending_registrations").delete().eq("firebase_uid", decoded.uid);
+      }
       return respond({
         created: true,
+        linked: true,
         linkedExisting: true,
         profileId: existing.id,
         profileRole: existing.role,
@@ -115,18 +125,22 @@ Deno.serve(async (request: Request) => {
       }, 200, origin);
     }
 
+    if (!pending) {
+      return respond({ error: "No pending registration was found for this Firebase account. If you already have a Hirevia account, contact support to complete account linking." }, 404, origin);
+    }
+
     const { data, error } = await db.rpc("provision_firebase_profile", {
       p_firebase_uid: decoded.uid,
-      p_email: decoded.email,
-      p_role: role,
-      p_full_name: name.trim(),
-      p_organization: organization.trim(),
-      p_extra: extra.trim(),
+      p_email: normalizedEmail,
+      p_role: pending.role,
+      p_full_name: pending.full_name,
+      p_organization: pending.organization,
+      p_extra: pending.extra ?? "",
     });
     if (error) {
       const message = error.message ?? "";
       if (message.includes("existing Hirevia record") || message.includes("already linked") || message.includes("already uses")) {
-        return respond({ error: "An existing Hirevia record uses this email. Please sign in through the existing-account migration process or contact support." }, 409, origin);
+        return respond({ error: "An existing Hirevia record uses this email. Please use the existing-account migration process or contact support." }, 409, origin);
       }
       if (message.includes("Only Student") || message.includes("required") || message.includes("too long") || message.includes("valid company")) {
         return respond({ error: message }, 400, origin);
@@ -139,9 +153,11 @@ Deno.serve(async (request: Request) => {
 
     const user = await auth.getUser(decoded.uid);
     await auth.setCustomUserClaims(decoded.uid, { ...(user.customClaims ?? {}), role: "authenticated" });
+    await db.from("firebase_pending_registrations").delete().eq("firebase_uid", decoded.uid);
 
     return respond({
       created: true,
+      linked: false,
       profileId: profile.profile_id,
       profileRole: profile.profile_role,
       refreshFirebaseToken: true,
