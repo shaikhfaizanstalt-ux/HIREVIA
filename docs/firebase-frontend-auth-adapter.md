@@ -24,3 +24,8 @@ The function validates Firebase ID tokens itself with Firebase Admin SDK. When d
 ## No-cost constraint
 
 No Firebase Cloud Functions are used. No billing or paid plan is enabled by this change. Supabase Edge Function use remains subject to the project's current free-plan quotas.
+
+
+## Supabase function gateway JWT setting
+
+Deploy this function with Supabase gateway JWT verification disabled for this function only (`verify_jwt: false`). Firebase ID tokens are not Supabase-issued JWTs, so the gateway cannot validate them. This is safe only because the function itself performs Firebase Admin `verifyIdToken(token, true)`, checks the exact Firebase project issuer/audience, requires `email_verified`, and checks the exact configured frontend origin. Never disable internal token verification.
