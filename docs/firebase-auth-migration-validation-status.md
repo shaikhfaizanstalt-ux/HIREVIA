@@ -26,11 +26,10 @@ GitHub Actions CI run 217 completed successfully on commit
 
 ## Remaining blockers before rollout
 
-1. **Registration continuation across browsers/devices:** onboarding metadata for a newly registered account is currently held in browser localStorage until email verification. If the verification link is opened on a different browser/device, the verified Firebase user will not have that metadata, and the existing-account linking endpoint cannot provision a brand-new profile. Implement a server-side pending-registration handoff (or an equally secure cross-device mechanism) before production rollout.
-2. Apply the four documented database migrations only in a disposable/test Supabase project first, then test RLS ownership, storage paths, existing-account linking, new student/recruiter provisioning, and rollback/recovery. No test project has been created by this work.
-3. Test actual Firebase verification and password-reset emails with test accounts and confirm authorized domains/action URL settings.
-4. Test student, recruiter, admin, suspended account, duplicate email, and conflicting UID/profile cases using real test accounts.
-5. Confirm the deployment environment has the Firebase public config values and Supabase Edge Function secrets. Configure only the two migration functions with gateway JWT verification disabled; each function still performs Firebase Admin token verification internally.
+1. Apply the five documented database migrations only in a disposable/test Supabase project first, then test RLS ownership, storage paths, existing-account linking, new student/recruiter provisioning, and rollback/recovery. No test project has been created by this work.
+2. Test actual Firebase verification and password-reset emails with test accounts and confirm authorized domains/action URL settings.
+3. Test student, recruiter, admin, suspended account, duplicate email, expired pending registration, cross-device verification, and conflicting UID/profile cases using real test accounts.
+4. Confirm the deployment environment has the Firebase public config values and Supabase Edge Function secrets. Configure the three Firebase-token functions with gateway JWT verification disabled individually; each function still performs Firebase Admin token verification internally.
 
 ## Production safety
 
@@ -41,3 +40,15 @@ GitHub Actions CI run 217 completed successfully on commit
 - No billing plan has been changed or paid service enabled.
 
 The migration is **CI/type-check ready, not production-ready** until the remaining blockers above are resolved.
+
+
+## Cross-device registration fix completed (2026-12-16)
+
+- Added `firebase_pending_registrations`, a service-role-only table with a 48-hour expiry.
+- Added `firebase-save-pending-registration`; it verifies the signed Firebase token and stores only onboarding fields against the Firebase UID before email verification.
+- Updated `firebase-provision-account` to require a verified email, retrieve pending details by UID, and provision or link without trusting client-supplied role/profile data.
+- Updated the frontend to save pending details server-side and invoke provisioning with an empty body after verified sign-in. No localStorage registration handoff is needed.
+- Updated the Deno CI checks to type-check all three Firebase Edge Functions.
+- GitHub Actions CI run #226 passed on commit `4f93c37b3b78fb8a731928c6a2c92358a03d3a7f`: 14/14 database regression tests, frontend type-check, Vite build, and all three Edge Function type-checks.
+
+The cross-device implementation is code-complete and CI-validated. It has not been exercised against a live disposable Supabase/Firebase test environment yet.
