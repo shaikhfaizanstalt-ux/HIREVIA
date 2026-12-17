@@ -161,14 +161,17 @@ export const StudentAssessments: React.FC = () => {
 
           <div className="flex items-center gap-4">
             <div
-              className="inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 font-mono tabular-nums text-sm font-bold"
+              role="timer"
+              aria-label={`Time remaining: ${formatTimer(secondsLeft)}`}
+              className="inline-flex items-center gap-2 rounded-lg border-2 px-4 py-2.5 font-mono tabular-nums text-base font-extrabold shadow-md"
               style={{
-                backgroundColor: 'var(--bg-secondary)',
-                borderColor: 'var(--border-color)',
-                color: secondsLeft < 60 ? 'var(--status-danger)' : 'var(--accent-primary)',
+                backgroundColor: '#991B1B',
+                borderColor: '#EF4444',
+                color: '#FFFFFF',
+                boxShadow: '0 2px 10px rgba(153, 27, 27, 0.28)',
               }}
             >
-              <Clock className="w-4 h-4" />
+              <Clock className="w-5 h-5" style={{ color: '#FCA5A5' }} />
               <span>{formatTimer(secondsLeft)}</span>
             </div>
             <button
