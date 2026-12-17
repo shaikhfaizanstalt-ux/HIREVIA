@@ -13,6 +13,7 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,20 +29,30 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
       pushToast('Choose a new password with at least 8 characters.', 'error');
       return;
     }
+    if (newPassword !== confirmPassword) {
+      pushToast('The new password and confirmation do not match.', 'error');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      pushToast('Choose a password different from your current password.', 'error');
+      return;
+    }
 
     setIsUpdatingPassword(true);
     try {
-      const { data: authData, error: reauthError } = await supabase.auth.signInWithPassword({
-        email: session.email,
-        password: currentPassword,
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+        current_password: currentPassword,
       });
-      if (reauthError || !authData.user || authData.user.id !== session.userId) {
-        throw new Error('The current password could not be verified.');
+      if (updateError) {
+        if (/current password/i.test(updateError.message)) {
+          throw new Error('Your current password is incorrect. Please try again.');
+        }
+        throw updateError;
       }
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-      if (updateError) throw updateError;
       setCurrentPassword('');
       setNewPassword('');
+      setConfirmPassword('');
       pushToast('Your account password was updated successfully.');
     } catch (error) {
       pushToast(error instanceof Error ? error.message : 'Password update failed. Please try again.', 'error');
@@ -127,14 +138,22 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
           boxShadow: 'var(--shadow-card)',
         }}
       >
-        <h2 className="text-base font-semibold">Account Security</h2>
+        <div>
+          <h2 className="text-base font-semibold">Account Security</h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+            Verify your current password before choosing a new one. No email is required for this change.
+          </p>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+            <label htmlFor="current-password" className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
               Current Password
             </label>
             <input
+              id="current-password"
               type="password"
+              autoComplete="current-password"
+              required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Enter current password"
@@ -147,14 +166,39 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+            <label htmlFor="new-password" className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
               New Password
             </label>
             <input
+              id="new-password"
               type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
+              placeholder="At least 8 characters"
+              className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
+              style={{
+                backgroundColor: 'var(--bg-secondary)',
+                borderColor: 'var(--border-color)',
+                color: 'var(--text-primary)',
+              }}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="confirm-password" className="block text-xs font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+              Confirm New Password
+            </label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
               className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
               style={{
                 backgroundColor: 'var(--bg-secondary)',
