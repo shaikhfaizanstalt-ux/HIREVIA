@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
 import { supabase } from '../lib/supabase';
+import { getPasswordPolicyError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 
 interface RoleSettingsViewProps {
   role: UserRole;
@@ -25,8 +26,9 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
       pushToast('Enter your current password to continue.', 'error');
       return;
     }
-    if (newPassword.length < 8) {
-      pushToast('Choose a new password with at least 8 characters.', 'error');
+    const passwordPolicyError = getPasswordPolicyError(newPassword);
+    if (passwordPolicyError) {
+      pushToast(passwordPolicyError, 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -177,7 +179,7 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="At least 8 characters"
+              placeholder="Create a strong password"
               className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
               style={{
                 backgroundColor: 'var(--bg-secondary)',
@@ -207,6 +209,12 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
               }}
             />
           </div>
+        </div>
+        <div className="rounded-lg p-3 text-xs" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>
+          <p className="font-semibold mb-1">Password must have:</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {PASSWORD_REQUIREMENTS.map((requirement) => <li key={requirement}>{requirement}</li>)}
+          </ul>
         </div>
         <button
           type="submit"
