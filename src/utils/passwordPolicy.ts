@@ -11,6 +11,8 @@ const COMMON_WEAK_PASSWORDS = new Set([
   'password', 'password1', 'password123', 'password@123',
   '12345678', '123456789', 'qwerty123', 'qwertyuiop',
   'admin123', 'welcome123', 'letmein123', 'iloveyou',
+  'password123!', 'qwerty123!', 'welcome123!', 'admin123!',
+  'iloveyou123!', 'abcd1234!', 'aa123456!',
 ]);
 
 export function getPasswordPolicyError(password: string): string | null {
