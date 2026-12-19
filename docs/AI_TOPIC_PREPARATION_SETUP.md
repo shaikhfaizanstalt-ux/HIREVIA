@@ -18,9 +18,10 @@ Supabase Dashboard:
 1. Open the HireVia project.
 2. Go to Edge Functions → Secrets.
 3. Add `GEMINI_API_KEY` with a Google AI Studio API key.
-4. Deploy the `hirevia-topic-research` Edge Function from this repository.
+4. Add `FIREBASE_SERVICE_ACCOUNT_JSON` as a Supabase Edge Function secret when enabling the Firebase-authenticated path. Use the service-account JSON for the existing `hirevia-3c9a6` Firebase project; never commit it.
+5. Deploy the `hirevia-topic-research` Edge Function from this repository. Its `verify_jwt = false` setting is intentional: the handler verifies Supabase Auth and Firebase tokens itself, because the Edge Functions gateway's default JWT check only accepts Supabase-signed JWTs.
 
-The function also expects the standard Supabase Edge Function environment values. It validates the caller's Supabase Auth JWT and checks the active Student role before performing research. The service-role key is used only inside the Edge Function and must never be exposed to the frontend.
+The function also expects the standard Supabase Edge Function environment values. During the staged authentication migration, it supports both existing Supabase Auth sessions and Firebase ID tokens. Supabase Auth tokens are checked with Supabase Auth; Firebase tokens are verified server-side with Firebase Admin, then resolved through the server-managed `firebase_identity_links` table. In both cases, the function loads the linked HireVia profile and checks that it is an active Student before performing research. The service-role key and Firebase service-account JSON are used only inside the Edge Function and must never be exposed to the frontend.
 
 ## Database
 
@@ -31,7 +32,7 @@ The table has RLS enabled. Students can read published topics and their own requ
 
 ## Authentication note
 
-The current HireVia application runtime still uses Supabase Auth in `src/context/AppContext.tsx` and `src/lib/supabase.ts`. The Firebase configuration file currently present in the repository is malformed and is not wired into the app's authentication flow. This feature therefore uses the existing verified Supabase session for authorization; it does not assume Firebase Auth has been migrated.
+The current `main` branch remains on its existing authentication setup until the Firebase migration is reviewed, tested, and deployed. The AI Edge Function is being made compatible with both providers so the feature does not need to be rewritten during cutover. For Firebase requests, the Firebase third-party integration and the identity-bridge migrations (including `firebase_identity_links` and `current_profile_id()`) must be deployed before Firebase-authenticated AI requests can work. Do not apply those migrations to production as part of this AI PR.
 
 ## Quality and safety boundaries
 
