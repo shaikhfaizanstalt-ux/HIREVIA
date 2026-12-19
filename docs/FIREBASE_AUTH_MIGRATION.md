@@ -1,48 +1,58 @@
 # HIREVIA Firebase Authentication Migration
 
-Status: preparation branch; production authentication and database policies are unchanged.
+Status: preparation branch. Production authentication, database policies, secrets, and data have not been changed.
 
 ## Target architecture
 
-- Firebase Authentication owns user registration, sign-in, sign-out, email verification, and password-reset emails.
-- Firebase Authentication's built-in email templates are used for verification and password reset. No separate SMTP/email provider is part of this migration.
+- Firebase Authentication owns registration, sign-in, sign-out, email verification, and password-reset emails.
+- Firebase's built-in email templates are used; no separate SMTP/email provider is required for verification or password resets.
 - Supabase remains the PostgreSQL database, Storage, and Data API.
-- Supabase access is authorized with Firebase ID tokens through the Supabase client's `accessToken` callback.
+- The frontend supplies Firebase ID tokens to the Supabase client through its `accessToken` callback.
 - Existing HIREVIA profile, student, recruiter/company, application, assessment, and notification records must remain intact.
 
-## Identity compatibility requirement
+## Identity compatibility
 
-HIREVIA currently uses UUID profile IDs throughout its schema and many RLS policies/functions call `auth.uid()`. Firebase's default UID is a string. Supabase's Firebase third-party-auth integration documents using `auth.jwt()->>'sub'` for non-UUID Firebase UIDs; simply switching the client token would break existing UUID-based ownership checks.
+HIREVIA uses UUID profile IDs throughout its schema, while Firebase UIDs are strings. The migration uses a protected mapping table rather than assuming the Firebase UID is the profile UUID:
 
-The migration therefore must preserve the existing UUID identity:
-- For an existing profile, the Firebase Auth UID must be exactly the existing `profiles.id`.
-- New Firebase accounts must receive a server-generated UUID as their Firebase UID before the matching Supabase profile and role-specific record are provisioned.
-- The client must never choose an arbitrary role, profile ID, company membership, or admin privilege. Server-side provisioning must validate allowed public roles (`student` and `recruiter`) and never allow public registration as `admin`.
+- `public.firebase_identity_links.firebase_uid` stores the Firebase UID.
+- `public.firebase_identity_links.profile_id` stores the corresponding existing HIREVIA UUID from `public.profiles.id`.
+- `public.current_profile_id()` resolves the Firebase JWT subject through this mapping and returns the HIREVIA profile UUID. Existing Supabase Auth sessions retain a temporary compatibility path during the staged migration.
+- RLS policies and application database functions are updated to use `public.current_profile_id()` where they previously relied on `auth.uid()`.
+- The mapping table is not readable or writable by browser roles; only trusted server-side service-role code can manage it.
 
-This keeps existing foreign keys and `auth.uid()`-based RLS semantics compatible. Do not change RLS policies to trust email addresses or user-editable Firebase profile metadata.
+Never authorize access using an email address or user-editable Firebase profile metadata. Application roles continue to come from the protected `public.profiles.role` record. Public registration is restricted to `student` and `recruiter`; users cannot self-register as `admin`.
 
-## Existing-account migration
+## Existing-account linking
 
-Firebase currently has no HIREVIA accounts. Before cutover:
-1. Read the existing Supabase Auth users and public profiles using a trusted server-side migration script.
-2. For each valid existing profile, create a Firebase Auth user with UID = `profiles.id`, preserving the email and display name.
-3. Copy the existing email-verification state only when the Supabase Auth record confirms it.
-4. Set the Firebase custom claim `role: 'authenticated'` for Supabase Data API access. Application roles continue to come from the protected `public.profiles.role` record.
-5. Existing users will need to set a Firebase password using Firebase's password-reset flow; existing Supabase passwords are not readable and must not be copied as plaintext.
-6. Reconcile duplicate emails, missing profiles, suspended users, and any auth/profile mismatches before enabling the Firebase-only sign-in flow.
+The current linking endpoint supports a verified Firebase user linking to exactly one active existing HIREVIA profile with the same normalized email:
 
-Never delete Supabase Auth users or profile data as part of the first migration. Keep a rollback window and a verified account mapping report.
+1. The Edge Function verifies the Firebase ID token, including revocation, issuer, audience, and verified email.
+2. It looks up an exact email match in `public.profiles` and rejects missing, duplicate, inactive, or mismatched records.
+3. It checks that neither the Firebase UID nor the profile is already linked to a different identity.
+4. It inserts the server-managed Firebase UID to profile UUID mapping.
+5. It sets the Firebase custom claim `role: 'authenticated'` required for Supabase Data API access. Application authorization still uses the database profile role.
 
-## New-account provisioning
+A bulk migration of all existing Supabase Auth users into Firebase is not implemented by these Edge Functions. Any bulk migration must be a separately reviewed, trusted migration process with reconciliation and rollback planning. Never delete Supabase Auth users or profile data as part of this preparation work.
 
-A trusted server-side Firebase Admin endpoint is required to:
-1. Validate the registration request and enforce allowed roles.
-2. Generate a UUID and create the Firebase Auth user with that exact UID.
-3. Set the `role: 'authenticated'` custom claim.
-4. Create the matching Supabase profile and student/company membership records atomically through a narrowly scoped database provisioning function.
-5. Return a Firebase custom token; the browser signs in with it and requests Firebase's built-in email-verification email.
+## New-account registration and provisioning
 
-Do not implement this using a client-generated Firebase UID or by allowing the browser to insert arbitrary privileged profile records. The server endpoint must be protected against abuse (Firebase App Check, input validation, and rate limiting) and its Admin/service credentials must remain server-side secrets.
+The current frontend registration flow creates the Firebase Authentication user, stores short-lived onboarding details through a token-verified Edge Function, and sends Firebase's built-in verification email. Final provisioning occurs only after the email is verified:
+
+1. `firebase-save-pending-registration` verifies the Firebase ID token and saves validated onboarding fields against that token's UID. The pending row expires after 48 hours and is accessible only to the service role.
+2. The user verifies their email and returns to HIREVIA.
+3. `firebase-provision-account` verifies the token and verified email, then loads pending details by Firebase UID. The client cannot choose the final profile UUID or supply trusted role/profile data at this stage.
+4. The server calls the narrowly scoped `provision_firebase_profile` database function. It generates the HIREVIA profile UUID, creates the student or recruiter/company records, and inserts the Firebase UID to profile UUID mapping transactionally.
+5. The Edge Function sets the Firebase custom claim `role: 'authenticated'`, removes the pending registration row, and returns the new profile ID and role.
+
+The Firebase UID and HIREVIA profile UUID are distinct identifiers connected by the protected mapping table. The server does not create the Firebase Auth user or return a Firebase custom token in this implementation.
+
+## Edge Function security and secrets
+
+- The three Firebase-token Edge Functions have gateway `verify_jwt = false` because Firebase ID tokens are not Supabase-issued JWTs. Each handler performs Firebase Admin `verifyIdToken(token, true)` validation and checks the configured project issuer/audience.
+- Each handler checks the exact configured frontend origin. CORS origin checks are not a substitute for token authentication.
+- `FIREBASE_SERVICE_ACCOUNT_JSON`, `SUPABASE_SERVICE_ROLE_KEY`, and `APP_ALLOWED_ORIGIN` are server-side secrets/configuration. Never commit them or expose them through `VITE_*` variables.
+- Input validation, verified-token checks, and short-lived pending records are implemented. Firebase App Check and explicit per-UID/IP rate limiting are not currently implemented and remain additional abuse-hardening work before a public production rollout.
+- Do not disable JWT verification globally or expose service-role credentials to the browser.
 
 ## Required Firebase email settings
 
@@ -50,18 +60,28 @@ In Firebase Console > Authentication > Templates, configure:
 - Email address verification
 - Password reset
 
-Set the authorized domains and action URL/continue URL to the approved HIREVIA domains. Firebase's built-in Auth emails cover verification and password reset; they do not automatically send custom placement/application notification emails.
+Ensure the approved HIREVIA callback origin is included in Firebase authorized domains and that the verification/reset continue URLs point to the intended application domain. Firebase's built-in Auth emails do not automatically send custom placement/application notifications.
 
-## Cutover and acceptance gates
+## Local validation and production acceptance gates
 
-- Verify Firebase third-party integration is enabled for project `hirevia-3c9a6` in the Supabase project.
-- Verify Firebase ID tokens include `role: 'authenticated'` and are accepted by Supabase.
-- Keep Supabase Auth enabled during the migration/rollback period; do not delete users or disable legacy auth until all roles and flows pass.
-- Verify login, logout, session restore, email verification, password reset, student registration, recruiter registration, admin access, suspended-account blocking, and role-specific RLS.
-- Verify all critical existing RLS helpers/RPCs/triggers continue to resolve the same UUID profile ID.
-- Run typecheck, tests, production build, and security regression tests.
-- Member 1 handles Vercel deployment. This branch is not deployed by this migration work.
+Already validated on the feature branch:
+- Local Supabase stack started and all 35 migrations applied successfully.
+- Firebase identity tables/functions were confirmed in the local database.
+- Node regression suite passed (20/20).
+- Frontend TypeScript check passed.
+- Production frontend build passed.
+- GitHub Actions CI passed, including Deno type-checks for all three Firebase Edge Functions.
 
-## Required secrets (server only)
+Still required before production cutover:
+- Run the complete Firebase Auth flow against a dedicated test Firebase project/account and a disposable test Supabase project.
+- Verify registration, pending-registration persistence, cross-device email verification, final provisioning, login, logout, session restore, password reset, existing-account linking, admin access, suspended-account blocking, and role-specific RLS.
+- Verify Storage authorization and critical RPCs/triggers under Firebase-issued tokens.
+- Reconcile existing accounts and agree on a rollback plan before any production identity cutover.
+- Add abuse controls such as App Check and rate limiting before public launch.
+- Keep production database and authentication unchanged until the full migration is reviewed and approved.
 
-The Firebase Admin service account credentials and Supabase service-role/secret key must be configured as server-side secrets for the provisioning/migration service. They must never be committed or exposed through `VITE_*` variables.
+Member 1 handles Vercel deployment. This backend migration work does not itself require a Vercel deployment.
+
+## Billing
+
+Do not enable Firebase billing, upgrade a plan, or add paid services as part of this work. Firebase built-in verification/reset email and Supabase Edge Functions are used within their applicable plan quotas.
