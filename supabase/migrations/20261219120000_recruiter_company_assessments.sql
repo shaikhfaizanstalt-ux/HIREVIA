@@ -202,6 +202,10 @@ as $function$
   join public.companies c on c.id = a.company_id
   where a.is_active = true
     and c.account_status = 'Active'
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'student' and p.account_status = 'Active'
+    )
   order by c.name;
 $function$;
 
