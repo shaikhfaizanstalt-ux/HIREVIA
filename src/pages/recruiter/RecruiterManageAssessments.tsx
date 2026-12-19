@@ -118,6 +118,7 @@ export const RecruiterManageAssessments: React.FC = () => {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
+          disabled={!activeCompany.id}
           className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
         >
@@ -129,6 +130,15 @@ export const RecruiterManageAssessments: React.FC = () => {
       {!activeCompany.id && (
         <div className="rounded-xl border p-5 text-sm" style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
           Your registered company could not be loaded. Please refresh the page or contact an administrator.
+        </div>
+      )}
+
+      {companyAssessments.length === 0 && activeCompany.id && (
+        <div className="rounded-xl border p-8 text-center" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}>
+          <h2 className="text-base font-semibold">No assessments yet</h2>
+          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Create your first assessment for {activeCompany.name}.
+          </p>
         </div>
       )}
 
