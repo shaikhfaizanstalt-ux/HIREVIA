@@ -186,3 +186,24 @@ $function$;
 
 revoke all on function public.publish_assessment_with_questions(jsonb, jsonb, uuid) from public, anon;
 grant execute on function public.publish_assessment_with_questions(jsonb, jsonb, uuid) to authenticated;
+
+
+-- Expose only the public company ID/name needed to label active assessments.
+-- This avoids granting students access to private recruiter/company profile fields.
+create or replace function public.get_assessment_company_names()
+returns table (company_id uuid, company_name text)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $function$
+  select distinct c.id, c.name
+  from public.assessments a
+  join public.companies c on c.id = a.company_id
+  where a.is_active = true
+    and c.account_status = 'Active'
+  order by c.name;
+$function$;
+
+revoke all on function public.get_assessment_company_names() from public, anon;
+grant execute on function public.get_assessment_company_names() to authenticated;
