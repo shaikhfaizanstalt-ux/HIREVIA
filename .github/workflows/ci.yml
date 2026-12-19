@@ -20,11 +20,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Install dependencies
         run: npm ci
-      - name: Run database security regression tests
+      - name: Run regression tests
         run: npm test
-      - name: Type-check
+      - name: Type-check frontend
         run: npm run lint
       - name: Build production bundle
         run: npm run build
+      - name: Type-check AI research Edge Function
+        run: deno check supabase/functions/hirevia-topic-research/index.ts

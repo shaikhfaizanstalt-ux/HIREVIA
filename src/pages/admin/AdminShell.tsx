@@ -6,6 +6,7 @@ import {
   Building2,
   CheckSquare,
   ClipboardCheck,
+  BrainCircuit,
   LayoutDashboard,
   Settings,
   Users,
@@ -16,6 +17,7 @@ import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminAssessments } from './AdminAssessments';
+import { AdminAITopicReview } from './AdminAITopicReview';
 import { AdminDashboard } from './AdminDashboard';
 import { AdminColleges } from './AdminColleges';
 import { AdminJobApprovals } from './AdminJobApprovals';
@@ -23,20 +25,27 @@ import { AdminRecruiters } from './AdminRecruiters';
 import { AdminUsers } from './AdminUsers';
 
 export const AdminShell: React.FC = () => {
-  const { jobs } = useApp();
+  const { jobs, session, authReady } = useApp();
   const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
 
   useEffect(() => {
     let active = true;
+    if (!authReady) return;
     const verifyAdminAccess = async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { if (active) setAccessState('denied'); return; }
-      const { data: profile, error } = await supabase.from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
+      if (!session?.userId || session.role !== 'admin') {
+        if (active) setAccessState('denied');
+        return;
+      }
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('role, account_status')
+        .eq('id', session.userId)
+        .maybeSingle();
       if (active) setAccessState(!error && profile?.role === 'admin' && profile.account_status === 'Active' ? 'allowed' : 'denied');
     };
     void verifyAdminAccess();
     return () => { active = false; };
-  }, []);
+  }, [authReady, session?.role, session?.userId]);
 
   if (accessState === 'checking') return <div className="min-h-screen grid place-items-center" style={{ backgroundColor: 'var(--bg-main)', color: 'var(--text-secondary)' }}>Checking administrator access…</div>;
   if (accessState === 'denied') return <Navigate to="/login" replace />;
@@ -49,6 +58,7 @@ export const AdminShell: React.FC = () => {
     { label: 'College Directory', to: '/admin/colleges', icon: Building2 },
     { label: 'Job Approvals', to: '/admin/approvals', icon: CheckSquare, badge: pendingCount },
     { label: 'Assessments', to: '/admin/assessments', icon: ClipboardCheck },
+    { label: 'AI Topic Review', to: '/admin/ai-topic-review', icon: BrainCircuit },
     { label: 'Analytics', to: '/admin/analytics', icon: BarChart3 },
     { label: 'Settings', to: '/admin/settings', icon: Settings },
   ];
@@ -62,6 +72,7 @@ export const AdminShell: React.FC = () => {
         <Route path="colleges" element={<AdminColleges />} />
         <Route path="approvals" element={<AdminJobApprovals />} />
         <Route path="assessments" element={<AdminAssessments />} />
+        <Route path="ai-topic-review" element={<AdminAITopicReview />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="settings" element={<RoleSettingsView role="admin" />} />
       </Routes>
