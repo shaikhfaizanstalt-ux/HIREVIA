@@ -25,20 +25,27 @@ import { AdminRecruiters } from './AdminRecruiters';
 import { AdminUsers } from './AdminUsers';
 
 export const AdminShell: React.FC = () => {
-  const { jobs } = useApp();
+  const { jobs, session, authReady } = useApp();
   const [accessState, setAccessState] = useState<'checking' | 'allowed' | 'denied'>('checking');
 
   useEffect(() => {
     let active = true;
+    if (!authReady) return;
     const verifyAdminAccess = async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { if (active) setAccessState('denied'); return; }
-      const { data: profile, error } = await supabase.from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
+      if (!session?.userId || session.role !== 'admin') {
+        if (active) setAccessState('denied');
+        return;
+      }
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('role, account_status')
+        .eq('id', session.userId)
+        .maybeSingle();
       if (active) setAccessState(!error && profile?.role === 'admin' && profile.account_status === 'Active' ? 'allowed' : 'denied');
     };
     void verifyAdminAccess();
     return () => { active = false; };
-  }, []);
+  }, [authReady, session?.role, session?.userId]);
 
   if (accessState === 'checking') return <div className="min-h-screen grid place-items-center" style={{ backgroundColor: 'var(--bg-main)', color: 'var(--text-secondary)' }}>Checking administrator access…</div>;
   if (accessState === 'denied') return <Navigate to="/login" replace />;
