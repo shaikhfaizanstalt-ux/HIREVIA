@@ -530,7 +530,7 @@ export const StudentAssessments: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Assessment Centre</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-Timed aptitude, technical, programming, and HR assessments with MCQ scoring and written-response practice.
+Explore published assessments by company, then choose a category and individual test.
           </p>
         </div>
 
