@@ -27,3 +27,24 @@ test('AI topic review and student routes are registered', () => {
   assert.match(studentShell, /ai-preparation/);
   assert.match(adminShell, /ai-topic-review/);
 });
+
+test('AI topic research verifies Firebase identities through the server-managed profile link', () => {
+  const source = read('../supabase/functions/hirevia-topic-research/index.ts');
+  const config = read('../supabase/config.toml');
+  assert.match(source, /verifyIdToken\(token, true\)/);
+  assert.match(source, /firebase_identity_links/);
+  assert.match(source, /FIREBASE_SERVICE_ACCOUNT_JSON/);
+  assert.match(source, /decoded\.email_verified !== true/);
+  assert.match(source, /created_by: caller\.profileId/);
+  assert.match(config, /\[functions\.hirevia-topic-research\][\s\S]*verify_jwt = false/);
+});
+
+test('Admin AI review uses the app profile identity, not Supabase Auth-only getUser', () => {
+  const review = read('../src/pages/admin/AdminAITopicReview.tsx');
+  const shell = read('../src/pages/admin/AdminShell.tsx');
+  assert.match(review, /session\?\.role === 'admin' \? session\.userId/);
+  assert.match(review, /reviewed_by: adminProfileId/);
+  assert.match(shell, /session\.userId/);
+  assert.doesNotMatch(review, /supabase\.auth\.getUser/);
+  assert.doesNotMatch(shell, /supabase\.auth\.getUser/);
+});
