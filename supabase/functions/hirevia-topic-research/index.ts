@@ -48,7 +48,7 @@ async function resolveCallerProfile(
   token: string,
   supabaseUrl: string,
   anonKey: string,
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: any,
 ): Promise<{ profileId: string; provider: "supabase" | "firebase" } | null> {
   // Keep the existing Supabase Auth path working during the staged migration.
   const authClient = createClient(supabaseUrl, anonKey, {
