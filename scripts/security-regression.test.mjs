@@ -19,7 +19,7 @@ test('new applications are checked against the job CGPA and publication rules', 
 });
 
 test('job approval audit is written by an atomic trigger, not a client follow-up', async () => {
-  const sql = await migration('20261209050000_audit_job_approval_decisions_atomically.sql');
+  const sql = await migration('20261209050100_audit_job_approval_decisions_atomically.sql');
   assert.match(sql, /security definer set search_path = pg_catalog, public, auth, pg_temp/);
   assert.match(sql, /after update of approval_status on public\.jobs/);
   assert.match(sql, /insert into public\.platform_activities/);
