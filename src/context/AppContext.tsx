@@ -601,7 +601,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (cancelled) return;
         const companyNames = new Map<string, string>(
           ((companyNamesResult.data || []) as Array<{ company_id: string; company_name: string }>)
-            .map((company) => [company.company_id, company.company_name])
+            .map((company): [string, string] => [company.company_id, company.company_name])
         );
         if (companyNamesResult.error) {
           pushToast('Could not load assessment company names: ' + companyNamesResult.error.message, 'error');
