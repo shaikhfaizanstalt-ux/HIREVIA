@@ -592,12 +592,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (isStudent && loaded.assessments) {
-        const questionResults = await Promise.all(loaded.assessments.map((row: any) =>
-          (supabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
-        ));
+        const [questionResults, companyNamesResult] = await Promise.all([
+          Promise.all(loaded.assessments.map((row: any) =>
+            (supabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
+          )),
+          (supabase as any).rpc('get_assessment_company_names'),
+        ]);
         if (cancelled) return;
+        const companyNames = new Map<string, string>(
+          ((companyNamesResult.data || []) as Array<{ company_id: string; company_name: string }>)
+            .map((company) => [company.company_id, company.company_name])
+        );
+        if (companyNamesResult.error) {
+          pushToast('Could not load assessment company names: ' + companyNamesResult.error.message, 'error');
+        }
         loaded.assessments = loaded.assessments.map((row: any, index: number) => ({
           ...row,
+          companies: row.companies || (row.company_id ? { name: companyNames.get(row.company_id) || null } : null),
           assessment_questions: (questionResults[index]?.data || []).map((question: any) => ({
             ...question,
             correct_index: -1,
