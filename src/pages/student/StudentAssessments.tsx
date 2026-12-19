@@ -534,7 +534,9 @@ Timed aptitude, technical, programming, and HR assessments with MCQ scoring and 
           </p>
         </div>
 
-        {selectedCompanyId ? (
+      </div>
+
+      {selectedCompanyId ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
