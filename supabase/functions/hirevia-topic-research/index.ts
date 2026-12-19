@@ -1,11 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { cert, getApps, initializeApp } from "npm:firebase-admin@13.0.2/app";
+import { getAuth } from "npm:firebase-admin@13.0.2/auth";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+const FIREBASE_PROJECT_ID = "hirevia-3c9a6";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -23,13 +27,95 @@ function parseModelJson(text: string) {
   return JSON.parse(cleaned);
 }
 
+function getFirebaseAdminAuth() {
+  const rawServiceAccount = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+  if (!rawServiceAccount) {
+    throw new Error("Firebase Admin service account secret is not configured.");
+  }
+
+  const serviceAccount = JSON.parse(rawServiceAccount);
+  const app = getApps().length
+    ? getApps()[0]
+    : initializeApp({
+        credential: cert(serviceAccount),
+        projectId: FIREBASE_PROJECT_ID,
+      });
+
+  return getAuth(app);
+}
+
+async function resolveCallerProfile(
+  token: string,
+  supabaseUrl: string,
+  anonKey: string,
+  adminClient: ReturnType<typeof createClient>,
+): Promise<{ profileId: string; provider: "supabase" | "firebase" } | null> {
+  // Keep the existing Supabase Auth path working during the staged migration.
+  const authClient = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: authData, error: authError } = await authClient.auth.getUser(token);
+  if (!authError && authData.user) {
+    return { profileId: authData.user.id, provider: "supabase" };
+  }
+
+  // Firebase ID tokens are verified server-side. The browser's claims are
+  // never trusted for role or profile authorization.
+  let decoded;
+  try {
+    decoded = await getFirebaseAdminAuth().verifyIdToken(token, true);
+  } catch {
+    return null;
+  }
+
+  if (
+    decoded.aud !== FIREBASE_PROJECT_ID ||
+    decoded.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+    decoded.email_verified !== true ||
+    typeof decoded.email !== "string" ||
+    !decoded.email.trim()
+  ) {
+    return null;
+  }
+
+  const { data: identityLink, error: linkError } = await adminClient
+    .from("firebase_identity_links")
+    .select("profile_id")
+    .eq("firebase_uid", decoded.uid)
+    .maybeSingle();
+
+  if (linkError) {
+    throw new Error("Could not resolve the verified Firebase identity link.");
+  }
+  if (!identityLink?.profile_id) return null;
+
+  const { data: linkedProfile, error: linkedProfileError } = await adminClient
+    .from("profiles")
+    .select("email")
+    .eq("id", identityLink.profile_id)
+    .maybeSingle();
+
+  if (linkedProfileError) {
+    throw new Error("Could not verify the linked Hirevia profile.");
+  }
+  if (
+    !linkedProfile?.email ||
+    linkedProfile.email.trim().toLowerCase() !== decoded.email.trim().toLowerCase()
+  ) {
+    return null;
+  }
+
+  return { profileId: identityLink.profile_id, provider: "firebase" };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   try {
-    const authorization = req.headers.get("Authorization");
-    if (!authorization?.startsWith("Bearer ")) return json({ error: "Sign in is required." }, 401);
+    const authorization = req.headers.get("Authorization") ?? "";
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+    if (!tokenMatch) return json({ error: "Sign in is required." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -43,18 +129,19 @@ Deno.serve(async (req: Request) => {
       return json({ error: "AI research is not enabled yet. The administrator must configure the Gemini API key." }, 503);
     }
 
-    const token = authorization.slice("Bearer ".length);
-    const authClient = createClient(supabaseUrl, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: authData, error: authError } = await authClient.auth.getUser(token);
-    if (authError || !authData.user) return json({ error: "Your session is invalid or expired. Please sign in again." }, 401);
-
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const caller = await resolveCallerProfile(tokenMatch[1], supabaseUrl, anonKey, adminClient);
+    if (!caller) {
+      return json({ error: "Your session is invalid, expired, or not linked to a Hirevia profile. Please sign in again." }, 401);
+    }
+
     const { data: profile, error: profileError } = await adminClient
-      .from("profiles").select("role, account_status").eq("id", authData.user.id).maybeSingle();
+      .from("profiles")
+      .select("role, account_status")
+      .eq("id", caller.profileId)
+      .maybeSingle();
     if (profileError || profile?.role !== "student" || profile.account_status !== "Active") {
       return json({ error: "Only active student accounts can request AI research." }, 403);
     }
@@ -81,7 +168,7 @@ Deno.serve(async (req: Request) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { count, error: countError } = await adminClient
       .from("ai_preparation_topics").select("id", { count: "exact", head: true })
-      .eq("created_by", authData.user.id).gte("created_at", since);
+      .eq("created_by", caller.profileId).gte("created_at", since);
     if (countError) throw countError;
     if ((count ?? 0) >= 3) return json({ error: "You have reached the limit of 3 new topic research requests per 24 hours." }, 429);
 
@@ -145,7 +232,7 @@ Deno.serve(async (req: Request) => {
       questions,
       sources,
       status: "pending_review",
-      created_by: authData.user.id,
+      created_by: caller.profileId,
     }).select("id, topic_name, status, created_at").single();
 
     if (saveError) {
