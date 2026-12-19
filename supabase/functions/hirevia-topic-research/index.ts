@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
       "\nInclude 5-8 key concepts and 6-8 high-quality interview questions with answers. Avoid trivia, duplicates, unsupported claims, and questions requiring code execution. If ambiguous, state the assumed meaning in the overview.";
 
     const modelResponse = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(geminiApiKey),
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiApiKey),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
