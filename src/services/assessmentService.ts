@@ -31,6 +31,7 @@ type PublishAssessmentInput = {
   duration_minutes: number;
   description: string;
   is_active: boolean;
+  company_id?: string | null;
   questions: Array<{
     question: string;
     code_snippet: string | null;
@@ -61,6 +62,7 @@ export async function publishAssessment(input: PublishAssessmentInput): Promise<
       is_active: input.is_active,
     },
     p_questions: input.questions,
+    p_company_id: input.company_id ?? null,
   });
   if (error) throw error;
   if (!data?.assessment || !Array.isArray(data.questions)) {

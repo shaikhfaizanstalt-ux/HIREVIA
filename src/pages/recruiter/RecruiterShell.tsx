@@ -5,6 +5,7 @@ import {
   Briefcase,
   Building2,
   LayoutDashboard,
+  ClipboardCheck,
   Settings,
   Users,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { RecruiterApplicants } from './RecruiterApplicants';
 import { RecruiterCompanyProfile } from './RecruiterCompanyProfile';
 import { RecruiterDashboard } from './RecruiterDashboard';
 import { RecruiterManageJobs } from './RecruiterManageJobs';
+import { RecruiterManageAssessments } from './RecruiterManageAssessments';
 
 export const RecruiterShell: React.FC = () => {
   const { activeCompany, jobs, applications } = useApp();
@@ -30,6 +32,7 @@ export const RecruiterShell: React.FC = () => {
     { label: 'Dashboard', to: '/recruiter', icon: LayoutDashboard },
     { label: 'Company Profile', to: '/recruiter/company', icon: Building2 },
     { label: 'Manage Jobs', to: '/recruiter/jobs', icon: Briefcase },
+    { label: 'Manage Assessments', to: '/recruiter/assessments', icon: ClipboardCheck },
     { label: 'Applicants', to: '/recruiter/applicants', icon: Users, badge: newApplicantCount },
     { label: 'Analytics', to: '/recruiter/analytics', icon: BarChart3 },
     { label: 'Settings', to: '/recruiter/settings', icon: Settings },
@@ -41,6 +44,7 @@ export const RecruiterShell: React.FC = () => {
         <Route index element={<RecruiterDashboard />} />
         <Route path="company" element={<RecruiterCompanyProfile />} />
         <Route path="jobs" element={<RecruiterManageJobs />} />
+        <Route path="assessments" element={<RecruiterManageAssessments />} />
         <Route path="applicants" element={<RecruiterApplicants />} />
         <Route path="analytics" element={<RecruiterAnalytics />} />
         <Route path="settings" element={<RoleSettingsView role="recruiter" />} />
