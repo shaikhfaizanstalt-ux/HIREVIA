@@ -1,0 +1,6 @@
+project_id = "iublrxjhjixalglonfka"
+
+# This function accepts either a Supabase Auth JWT or a Firebase ID token.
+# It performs provider-specific verification inside the handler before any data access.
+[functions.hirevia-topic-research]
+verify_jwt = false
