@@ -15,7 +15,7 @@ type ReviewTopic = {
 };
 
 export const AdminAITopicReview: React.FC = () => {
-  const { pushToast } = useApp();
+  const { pushToast, session } = useApp();
   const [topics, setTopics] = useState<ReviewTopic[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -33,15 +33,25 @@ export const AdminAITopicReview: React.FC = () => {
 
   const review = async (topic: ReviewTopic, status: 'published' | 'rejected') => {
     setBusyId(topic.id);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const adminProfileId = session?.role === 'admin' ? session.userId : null;
+    if (!adminProfileId) {
       pushToast('Your Admin session could not be confirmed.', 'error');
+      setBusyId(null);
+      return;
+    }
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('role, account_status')
+      .eq('id', adminProfileId)
+      .maybeSingle();
+    if (profileError || profile?.role !== 'admin' || profile.account_status !== 'Active') {
+      pushToast('Active administrator permissions could not be confirmed.', 'error');
       setBusyId(null);
       return;
     }
     const { error } = await (supabase as any).from('ai_preparation_topics').update({
       status,
-      reviewed_by: user.id,
+      reviewed_by: adminProfileId,
       reviewed_at: new Date().toISOString(),
     }).eq('id', topic.id).eq('status', 'pending_review');
     setBusyId(null);
