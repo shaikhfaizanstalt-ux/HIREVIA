@@ -58,7 +58,7 @@ export const AdminShell: React.FC = () => {
     { label: 'College Directory', to: '/admin/colleges', icon: Building2 },
     { label: 'Job Approvals', to: '/admin/approvals', icon: CheckSquare, badge: pendingCount },
     { label: 'Assessments', to: '/admin/assessments', icon: ClipboardCheck },
-    { label: 'AI Topic Review', to: '/admin/ai-topic-review', icon: BrainCircuit },
+    { label: 'Manage Topics', to: '/admin/ai-topic-review', icon: BrainCircuit },
     { label: 'Analytics', to: '/admin/analytics', icon: BarChart3 },
     { label: 'Settings', to: '/admin/settings', icon: Settings },
   ];
