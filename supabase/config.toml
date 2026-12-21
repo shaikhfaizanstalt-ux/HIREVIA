@@ -15,3 +15,8 @@ verify_jwt = false
 
 [functions.firebase-save-pending-registration]
 verify_jwt = false
+
+# This function accepts either a Supabase Auth JWT or a Firebase ID token.
+# It performs provider-specific verification inside the handler before any data access.
+[functions.hirevia-topic-research]
+verify_jwt = false

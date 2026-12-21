@@ -11,6 +11,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
+import { getPasswordPolicyError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 
 interface AuthPageProps {
   initialMode: 'login' | 'register';
@@ -88,8 +89,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
       );
       return;
     }
-    if (regPassword.length < 6) {
-      setRegError('Password must be at least 6 characters long.');
+    const passwordPolicyError = getPasswordPolicyError(regPassword);
+    if (passwordPolicyError) {
+      setRegError(passwordPolicyError);
       return;
     }
     if (regPassword !== regConfirm) {
@@ -464,7 +466,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       type="password"
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Minimum 6 characters"
+                      placeholder="Create a strong password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
                       className="w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',
@@ -487,6 +492,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       value={regConfirm}
                       onChange={(e) => setRegConfirm(e.target.value)}
                       placeholder="Re-enter password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
                       className="w-full rounded-lg border px-3.5 py-2.5 text-sm outline-none"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',
@@ -495,6 +503,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                       }}
                     />
                   </div>
+                </div>
+
+                <div className="rounded-lg p-3 text-xs" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>
+                  <p className="font-semibold mb-1">Password must have:</p>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {PASSWORD_REQUIREMENTS.map((requirement) => <li key={requirement}>{requirement}</li>)}
+                  </ul>
                 </div>
 
                 {regError && (

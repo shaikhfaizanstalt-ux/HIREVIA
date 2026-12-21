@@ -24,7 +24,8 @@ import { AssessmentAttempt, AssessmentCategory, AssessmentItem, AssessmentQuesti
 export const StudentAssessments: React.FC = () => {
   const { assessments, attempts, activeStudent, submitAssessmentAttempt, theme, pushToast } = useApp();
 
-  const [categoryFilter, setCategoryFilter] = useState<'All' | AssessmentCategory>('All');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<'All' | AssessmentCategory>('All');
   const [activeAssessment, setActiveAssessment] = useState<AssessmentItem | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number | string>>({});
@@ -33,8 +34,23 @@ export const StudentAssessments: React.FC = () => {
   const [reviewQuestions, setReviewQuestions] = useState<AssessmentQuestion[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const companyGroups = Object.values(assessments.filter((assessment) => assessment.isActive).reduce<Record<string, { id: string; name: string; assessments: AssessmentItem[] }>>((groups, assessment) => {
+    const id = assessment.companyId || 'platform';
+    if (!groups[id]) {
+      groups[id] = {
+        id,
+        name: assessment.companyName || (id === 'platform' ? 'HireVia Platform' : 'Company'),
+        assessments: [],
+      };
+    }
+    groups[id].assessments.push(assessment);
+    return groups;
+  }, {})).sort((a, b) => a.name.localeCompare(b.name));
+  const selectedCompany = companyGroups.find((company) => company.id === selectedCompanyId);
   const activeList = assessments.filter(
-    (a) => a.isActive && (categoryFilter === 'All' || a.category === categoryFilter)
+    (assessment) => assessment.isActive
+      && (assessment.companyId || 'platform') === selectedCompanyId
+      && (selectedCategory === 'All' || assessment.category === selectedCategory)
   );
   const myAttempts = attempts.filter((at) => at.studentId === activeStudent.id);
 
@@ -161,14 +177,17 @@ export const StudentAssessments: React.FC = () => {
 
           <div className="flex items-center gap-4">
             <div
-              className="inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 font-mono tabular-nums text-sm font-bold"
+              role="timer"
+              aria-label={`Time remaining: ${formatTimer(secondsLeft)}`}
+              className="inline-flex items-center gap-2 rounded-lg border-2 px-4 py-2.5 font-mono tabular-nums text-base font-extrabold shadow-md"
               style={{
-                backgroundColor: 'var(--bg-secondary)',
-                borderColor: 'var(--border-color)',
-                color: secondsLeft < 60 ? 'var(--status-danger)' : 'var(--accent-primary)',
+                backgroundColor: '#991B1B',
+                borderColor: '#EF4444',
+                color: '#FFFFFF',
+                boxShadow: '0 2px 10px rgba(153, 27, 27, 0.28)',
               }}
             >
-              <Clock className="w-4 h-4" />
+              <Clock className="w-5 h-5" style={{ color: '#FCA5A5' }} />
               <span>{formatTimer(secondsLeft)}</span>
             </div>
             <button
@@ -511,98 +530,132 @@ export const StudentAssessments: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Assessment Centre</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-Timed aptitude, technical, programming, and HR assessments with MCQ scoring and written-response practice.
+Explore published assessments by company, then choose a category and individual test.
           </p>
         </div>
 
-        <div
-          className="inline-flex p-1 rounded-lg border"
-          style={{
-            backgroundColor: 'var(--bg-secondary)',
-            borderColor: 'var(--border-color)',
-          }}
-        >
-          {(['All', 'Aptitude', 'Technical MCQ', 'Programming', 'HR'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className="px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap cursor-pointer"
-              style={{
-                backgroundColor: categoryFilter === cat ? 'var(--bg-card)' : 'transparent',
-                color: categoryFilter === cat ? 'var(--accent-primary)' : 'var(--text-secondary)',
-              }}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
       </div>
 
-      {/* Assessment Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {activeList.map((asm) => {
-          const past = myAttempts.find((a) => a.assessmentId === asm.id);
-          return (
-            <article
-              key={asm.id}
-              className="rounded-xl border p-5 flex flex-col justify-between gap-4"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-color)',
-                boxShadow: 'var(--shadow-card)',
-              }}
+      {selectedCompanyId ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => { setSelectedCompanyId(null); setSelectedCategory('All'); }}
+              className="rounded-lg border px-3 py-2 text-xs font-semibold"
+              style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }}
             >
-              <div className="space-y-2.5">
-                <div className="text-xs font-medium flex items-center gap-2" style={{ color: 'var(--accent-primary)' }}>
-                  <span>{asm.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{asm.difficulty}</span>
-                </div>
-                <h2 className="text-base font-bold">{asm.title}</h2>
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  {asm.description}
-                </p>
-                <p className="text-xs font-mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                  {asm.questions.length} Questions · {asm.durationMinutes} Minutes
-                </p>
-              </div>
-
-              <div
-                className="pt-3 border-t flex items-center justify-between gap-2"
-                style={{ borderColor: 'var(--border-color)' }}
+              <span className="inline-flex items-center gap-1"><ArrowLeft className="w-3.5 h-3.5" /> All Companies</span>
+            </button>
+            <div>
+              <h2 className="text-base font-bold">{selectedCompany?.name || 'Company Assessments'}</h2>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Choose a category to view its assessments.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(['All', 'Aptitude', 'Technical MCQ', 'Programming', 'HR'] as const).map((category) => (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setSelectedCategory(category)}
+                className="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                style={{
+                  borderColor: selectedCategory === category ? 'var(--accent-primary)' : 'var(--border-color)',
+                  backgroundColor: selectedCategory === category ? 'var(--accent-primary)' : 'var(--bg-card)',
+                  color: selectedCategory === category ? 'var(--accent-contrast)' : 'var(--text-primary)',
+                }}
               >
-                {past ? (
+                {category}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <h2 className="text-base font-bold">Companies</h2>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Select a company to explore its assessment categories and tests.</p>
+          {companyGroups.length === 0 ? (
+            <div className="rounded-xl border p-8 text-center text-sm" style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+              No company assessments are available right now.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {companyGroups.map((company) => {
+                const categories = Array.from(new Set(company.assessments.map((assessment) => assessment.category)));
+                return (
+                  <button
+                    key={company.id}
+                    type="button"
+                    onClick={() => { setSelectedCompanyId(company.id); setSelectedCategory('All'); }}
+                    className="rounded-xl border p-5 text-left transition-colors hover:border-[var(--accent-primary)]"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: 'var(--shadow-card)' }}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-base font-bold">{company.name}</h3>
+                      <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--accent-primary)' }}>
+                        {company.assessments.length} tests
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      {categories.join(' · ')}
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      View assessments <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {selectedCompanyId && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {activeList.length === 0 ? (
+            <p className="col-span-full rounded-xl border p-6 text-center text-sm" style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+              No assessments in this category yet.
+            </p>
+          ) : activeList.map((asm) => {
+            const past = myAttempts.find((a) => a.assessmentId === asm.id);
+            return (
+              <article
+                key={asm.id}
+                className="rounded-xl border p-5 flex flex-col justify-between gap-4"
+                style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)', boxShadow: 'var(--shadow-card)' }}
+              >
+                <div className="space-y-2.5">
+                  <div className="text-xs font-medium flex items-center gap-2" style={{ color: 'var(--accent-primary)' }}>
+                    <span>{asm.category}</span><span aria-hidden="true">·</span><span>{asm.difficulty}</span>
+                  </div>
+                  <h2 className="text-base font-bold">{asm.title}</h2>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{asm.description}</p>
+                  <p className="text-xs font-mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                    {asm.questions.length} Questions · {asm.durationMinutes} Minutes
+                  </p>
+                </div>
+                <div className="pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-color)' }}>
+                  {past ? (
+                    <button type="button" onClick={() => setReviewAttempt(past)} className="text-xs font-semibold hover:underline cursor-pointer" style={{ color: 'var(--accent-secondary)' }}>
+                      Last: {past.score}/{past.totalQuestions} · Review
+                    </button>
+                  ) : (
+                    <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Not attempted</span>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setReviewAttempt(past)}
-                    className="text-xs font-semibold hover:underline cursor-pointer"
-                    style={{ color: 'var(--accent-secondary)' }}
+                    onClick={() => startAssessment(asm)}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
                   >
-                    Last: {past.score}/{past.totalQuestions} · Review
+                    <Play className="w-3.5 h-3.5" /><span>{past ? 'Retake' : 'Start Test'}</span>
                   </button>
-                ) : (
-                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Not attempted
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => startAssessment(asm)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--accent-primary)',
-                    color: 'var(--accent-contrast)',
-                  }}
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>{past ? 'Retake' : 'Start Test'}</span>
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Bottom: Topic-wise Performance Chart + Assessment History */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

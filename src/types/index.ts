@@ -120,6 +120,8 @@ export interface AssessmentQuestion {
 
 export interface AssessmentItem {
   id: string;
+  companyId?: string;
+  companyName?: string;
   title: string;
   category: AssessmentCategory;
   difficulty: DifficultyLevel;

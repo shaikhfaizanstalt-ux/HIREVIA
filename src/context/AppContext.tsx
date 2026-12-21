@@ -558,7 +558,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const loadWorkspaceData = async () => {
       const isAdmin = session.role === 'admin';
       const isStudent = session.role === 'student';
-        const shouldLoadAdminRecords = isAdmin;
+      const isRecruiter = session.role === 'recruiter';
+      const shouldLoadAdminRecords = isAdmin;
 
       const requests: Array<PromiseLike<any>> = [];
       const keys: string[] = [];
@@ -568,9 +569,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         add('students', firebaseSupabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
         add('companies', firebaseSupabase.from('companies').select('*').order('created_at', { ascending: false }));
       }
-      if (isStudent || isAdmin) {
-        add('assessments', firebaseSupabase.from('assessments').select(isStudent ? '*' : '*, assessment_questions(*)').order('created_at', { ascending: false }));
+
+          if (isStudent || isAdmin || isRecruiter) {
+        add(
+          'assessments',
+          firebaseSupabase
+            .from('assessments')
+            .select(isStudent ? '*, companies(name)' : '*, companies(name), assessment_questions(*)')
+            .order('created_at', { ascending: false })
+        );
       }
+
+      
       if (isStudent && liveStudent?.id) {
         add('attempts', firebaseSupabase.from('assessment_attempts').select('*, assessments(title, category)').eq('student_id', liveStudent.id).order('completed_at', { ascending: false }));
       }
@@ -593,12 +603,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (isStudent && loaded.assessments) {
-        const questionResults = await Promise.all(loaded.assessments.map((row: any) =>
-          (firebaseSupabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
-        ));
-        if (cancelled) return;
-        loaded.assessments = loaded.assessments.map((row: any, index: number) => ({
-          ...row,
+
+                 const questionResults = await Promise.all(
+          loaded.assessments.map((row: any) =>
+            (firebaseSupabase as any).rpc('get_assessment_questions', {
+              p_assessment_id: row.id,
+            })
+          )
+        );
+        loaded.assessments = loaded.assessments.map((row: any, index: number) => ({ ...row,
+          companies: row.companies || null,
           assessment_questions: (questionResults[index]?.data || []).map((question: any) => ({
             ...question,
             correct_index: -1,
@@ -627,6 +641,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (loaded.assessments) {
           next.assessments = loaded.assessments.map((row: any) => ({
             id: row.id, title: row.title, category: row.category, difficulty: row.difficulty,
+            companyId: row.company_id || undefined,
+            companyName: row.companies?.name || undefined,
             durationMinutes: row.duration_minutes, description: row.description || '',
             isActive: row.is_active,
             questions: (row.assessment_questions || []).sort((a: any, b: any) => a.order_index - b.order_index).map((q: any) => ({
@@ -1060,14 +1076,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, message };
       }
 
+      // Re-check the authoritative database values immediately before inserting.
+      // The UI can be stale; the database policy remains the final eligibility guard.
+      const [{ data: verifiedStudent, error: studentCheckError }, { data: currentJob, error: jobCheckError }] = await Promise.all([
+        firebaseSupabase.from('students').select('cgpa, college_id, account_status').eq('id', liveStudent.id).maybeSingle(),
+        firebaseSupabase.from('jobs').select('min_cgpa, approval_status, is_active, deadline').eq('id', jobId).maybeSingle(),
+      ]);
+      if (studentCheckError || jobCheckError) {
+        const message = 'We could not verify your saved academic record and job requirements. Please refresh and try again.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      if (!verifiedStudent || verifiedStudent.cgpa === null) {
+        const message = 'Your verified CGPA is missing from your saved student record. Please contact a HireVia administrator to update your verified academic record before applying.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      if (!currentJob || currentJob.approval_status !== 'Approved' || !currentJob.is_active || currentJob.deadline < new Date().toISOString().slice(0, 10)) {
+        const message = 'This job is no longer accepting applications.';
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+      const verifiedCgpa = Number(verifiedStudent.cgpa);
+      const requiredCgpa = Number(currentJob.min_cgpa);
+      if (verifiedCgpa < requiredCgpa) {
+        const message = `Your verified CGPA (${verifiedCgpa.toFixed(2)}) does not meet this job's minimum requirement of ${requiredCgpa.toFixed(2)}.`;
+        pushToast(message, 'error');
+        return { ok: false, message };
+      }
+
       let data;
       try {
         data = await createStudentApplication(liveStudent.id, jobId, coverNote);
       } catch (error) {
-        const message = (error as { code?: string })?.code === '23505'
+        const dbError = (typeof error === 'object' && error !== null ? error : {}) as {
+          code?: string; message?: string; details?: string; hint?: string;
+        };
+        const message = dbError.code === '23505'
           ? 'You have already applied to this opportunity.'
-          : 'Could not submit your application: ' + (error instanceof Error ? error.message : 'Unknown error');
-        pushToast(message, 'error');
+          : dbError.code === '42501'
+            ? 'The application was blocked by the eligibility or account-permission checks. Refresh your profile and contact platform support if your verified details are correct.'
+            : dbError.message || dbError.details || dbError.hint || (error instanceof Error ? error.message : 'An unexpected database error occurred.');
+        pushToast('Could not submit your application: ' + message, 'error');
         return { ok: false, message };
       }
 
@@ -1307,8 +1357,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!current) return false;
     const nextActive = !current.isActive;
     if (session) {
-      if (session.role !== 'admin') {
-        pushToast('Only a platform administrator can change assessment visibility.', 'error');
+      const canManage = session.role === 'admin'
+        || (session.role === 'recruiter' && !!liveCompany?.id && current.companyId === liveCompany.id);
+      if (!canManage) {
+        pushToast('You do not have permission to change this assessment.', 'error');
         return false;
       }
       try {
@@ -1322,27 +1374,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       assessments: prev.assessments.map((item) => item.id === assessmentId ? { ...item, isActive: nextActive } : item),
     }));
-    pushToast('Assessment visibility updated.');
+    pushToast(nextActive ? 'Assessment published and visible to students.' : 'Assessment paused and hidden from students.');
     return true;
   };
 
   const addAssessment = async (assessment: Omit<AssessmentItem, 'id'>): Promise<boolean> => {
     if (session) {
-      if (session.role !== 'admin') {
-        pushToast('Only a platform administrator can publish assessments.', 'error');
+      if (session.role !== 'admin' && session.role !== 'recruiter') {
+        pushToast('Only recruiters and platform administrators can publish assessments.', 'error');
         return false;
       }
+      const companyId = session.role === 'recruiter' ? liveCompany?.id : null;
+      if (session.role === 'recruiter' && !companyId) {
+        pushToast('Your registered company could not be confirmed. Please refresh or contact an administrator.', 'error');
+        return false;
+      }
+
       const firebaseUser = auth.currentUser;
       if (!firebaseUser || !session.userId) {
-        pushToast('Your administrator session could not be confirmed.', 'error');
+        pushToast('Your sign-in session could not be confirmed.', 'error');
         return false;
       }
-      const { data: profile } = await firebaseSupabase.from('profiles')
+
+      const { data: profile, error: profileError } = await firebaseSupabase.from('profiles')
         .select('role, account_status').eq('id', session.userId).maybeSingle();
-      if (profile?.role !== 'admin' || profile.account_status !== 'Active') {
-        pushToast('An active administrator account is required to publish assessments.', 'error');
+
+      if (profileError || profile?.role !== session.role || profile.account_status !== 'Active') {
+        pushToast('Your active account permissions could not be confirmed.', 'error');
         return false;
       }
+     
+
       let published: Awaited<ReturnType<typeof publishAssessment>>;
       try {
         published = await publishAssessment({
@@ -1352,6 +1414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           duration_minutes: assessment.durationMinutes,
           description: assessment.description,
           is_active: assessment.isActive,
+          company_id: companyId,
           questions: assessment.questions.map((question, index) => ({
             question: question.question,
             code_snippet: question.codeSnippet || null,
@@ -1375,6 +1438,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         title: createdRow.title,
         category: createdRow.category as AssessmentCategory,
         difficulty: createdRow.difficulty as DifficultyLevel,
+        companyId: createdRow.company_id || undefined,
+        companyName: session.role === 'recruiter' ? liveCompany?.name : undefined,
         durationMinutes: createdRow.duration_minutes,
         description: createdRow.description,
         isActive: createdRow.is_active,
@@ -1391,7 +1456,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })),
       };
       setState((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
-      pushToast(`Assessment "${created.title}" published and saved.`);
+      pushToast(`Assessment "${created.title}" published for ${session.role === 'recruiter' ? liveCompany?.name : 'the HireVia platform'}.`);
       return true;
     }
 
