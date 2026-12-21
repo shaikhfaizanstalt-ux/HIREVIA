@@ -7,7 +7,7 @@ test('topic requests are authenticated and restricted to active students', () =>
   const source = read('../supabase/functions/hirevia-topic-research/index.ts');
   assert.match(source, /authClient\.auth\.getUser\(token\)/);
   assert.match(source, /profile\?\.role !== "student"/);
-  assert.match(source, /profile\.account_status !== "Active"/);
+  assert.match(source, /profile\??\.account_status !== "Active"/);
   assert.match(source, /body\.action === "request"/);
   assert.match(source, /status: "pending_review"/);
   assert.match(source, /created_by: caller\.profileId/);
