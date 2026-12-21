@@ -48,20 +48,18 @@ export const RecruiterInterviewPrep: React.FC = () => {
     const invalid = questions.findIndex((q) => q.title.trim().length < 3 || q.question.trim().length < 5 || q.answer.trim().length < 2);
     if (invalid >= 0) { pushToast('Complete the title, question and answer for Question ' + (invalid + 1) + '.', 'error'); return; }
     setSaving(true);
-    const { data: assessment, error: assessmentError } = await (supabase as any).from('interview_prep_assessments')
-      .insert({ company_id: activeCompany.id, title: title.trim(), category, description: description.trim(), status: 'pending_review', created_by: session.userId })
-      .select('id').single();
-    if (assessmentError || !assessment?.id) {
-      setSaving(false); pushToast('Could not submit assessment: ' + (assessmentError?.message || 'Unknown error'), 'error'); return;
-    }
-    const rows = questions.map((q, index) => ({
-      assessment_id: assessment.id, title: q.title.trim(), question: q.question.trim(), answer: q.answer.trim(),
-      explanation: q.explanation.trim(), difficulty: q.difficulty, sort_order: index,
-    }));
-    const { error: questionError } = await (supabase as any).from('interview_prep_questions').insert(rows);
-    if (questionError) {
-      await (supabase as any).from('interview_prep_assessments').delete().eq('id', assessment.id);
-      setSaving(false); pushToast('Questions could not be saved; the draft was rolled back. ' + questionError.message, 'error'); return;
+    const { data: assessmentId, error: submitError } = await (supabase as any).rpc('submit_company_interview_prep', {
+      p_company_id: activeCompany.id,
+      p_title: title.trim(),
+      p_category: category,
+      p_description: description.trim(),
+      p_questions: questions.map((q, index) => ({
+        title: q.title.trim(), question: q.question.trim(), answer: q.answer.trim(),
+        explanation: q.explanation.trim(), difficulty: q.difficulty, sort_order: index,
+      })),
+    });
+    if (submitError || !assessmentId) {
+      setSaving(false); pushToast('Could not submit assessment: ' + (submitError?.message || 'Unknown error'), 'error'); return;
     }
     setSaving(false); setFormOpen(false); reset();
     pushToast('Submitted for Admin approval. Students will see it after approval.', 'success');
