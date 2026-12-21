@@ -171,6 +171,10 @@ test('company interview prep is recruiter-owned, admin-approved, and isolated by
   assert.match(sql, /create table if not exists public\.student_interview_prep_progress/);
   assert.match(sql, /create table if not exists public\.student_interview_prep_bookmarks/);
   assert.match(sql, /public\.is_student_owner\(student_id\)/);
+  assert.match(sql, /create or replace function public\.submit_company_interview_prep/);
+  assert.match(sql, /security invoker/);
+  assert.match(sql, /jsonb_array_length\(p_questions\) < 1/);
+  assert.match(sql, /grant execute on function public\.submit_company_interview_prep/);
   assert.match(sql, /alter table public\.interview_prep_assessments enable row level security/);
   assert.match(sql, /alter table public\.interview_prep_questions enable row level security/);
 });
