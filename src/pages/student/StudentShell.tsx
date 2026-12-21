@@ -36,7 +36,7 @@ export const StudentShell: React.FC = () => {
     { label: 'My Applications', to: '/student/applications', icon: FileCheck2 },
     { label: 'Assessments', to: '/student/assessments', icon: ClipboardCheck },
     { label: 'Interview Prep', to: '/student/interview-prep', icon: BookOpen },
-    { label: 'AI Preparation', to: '/student/ai-preparation', icon: BrainCircuit },
+    { label: 'Preparation Library', to: '/student/ai-preparation', icon: BrainCircuit },
     { label: 'Notifications', to: '/student/notifications', icon: Bell, badge: unreadCount },
     { label: 'Settings', to: '/student/settings', icon: Settings },
   ];
