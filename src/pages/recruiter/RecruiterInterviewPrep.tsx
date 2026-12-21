@@ -32,7 +32,7 @@ export const RecruiterInterviewPrep: React.FC = () => {
     if (error) pushToast('Could not load company interview prep: ' + error.message, 'error');
     else setItems((data || []) as PrepAssessment[]);
     setLoading(false);
-  }, [activeCompany?.id, pushToast]);
+  }, [activeCompany?.id]);
 
   useEffect(() => { void load(); }, [load]);
 
