@@ -179,7 +179,17 @@ using (public.is_student_owner(student_id) or public.is_admin());
 drop policy if exists student_interview_prep_progress_insert_own on public.student_interview_prep_progress;
 create policy student_interview_prep_progress_insert_own
 on public.student_interview_prep_progress for insert to authenticated
-with check (public.is_student_owner(student_id));
+with check (
+  public.is_student_owner(student_id)
+  and exists (
+    select 1
+    from public.interview_prep_questions q
+    join public.interview_prep_assessments a on a.id = q.assessment_id
+    join public.companies c on c.id = a.company_id
+    where q.id = question_id and a.status = 'approved'
+      and c.verified = true and c.account_status = 'Active'
+  )
+);
 
 drop policy if exists student_interview_prep_progress_delete_own on public.student_interview_prep_progress;
 create policy student_interview_prep_progress_delete_own
@@ -194,7 +204,17 @@ using (public.is_student_owner(student_id) or public.is_admin());
 drop policy if exists student_interview_prep_bookmarks_insert_own on public.student_interview_prep_bookmarks;
 create policy student_interview_prep_bookmarks_insert_own
 on public.student_interview_prep_bookmarks for insert to authenticated
-with check (public.is_student_owner(student_id));
+with check (
+  public.is_student_owner(student_id)
+  and exists (
+    select 1
+    from public.interview_prep_questions q
+    join public.interview_prep_assessments a on a.id = q.assessment_id
+    join public.companies c on c.id = a.company_id
+    where q.id = question_id and a.status = 'approved'
+      and c.verified = true and c.account_status = 'Active'
+  )
+);
 
 drop policy if exists student_interview_prep_bookmarks_delete_own on public.student_interview_prep_bookmarks;
 create policy student_interview_prep_bookmarks_delete_own
