@@ -1081,7 +1081,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, message };
       }
       if (!verifiedStudent || verifiedStudent.cgpa === null) {
-        const message = 'Your verified CGPA is missing from your saved student record. Please ask your college coordinator to update it before applying.';
+        const message = 'Your verified CGPA is missing from your saved student record. Please contact a HireVia administrator to update your verified academic record before applying.';
         pushToast(message, 'error');
         return { ok: false, message };
       }
