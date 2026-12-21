@@ -83,7 +83,7 @@ with check (
 drop policy if exists interview_prep_assessments_recruiter_update on public.interview_prep_assessments;
 create policy interview_prep_assessments_recruiter_update
 on public.interview_prep_assessments for update to authenticated
-using (public.is_company_member(company_id) and status = 'pending_review')
+using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'pending_review')
 with check (
   public.is_company_member(company_id)
   and status = 'pending_review'
@@ -94,7 +94,7 @@ with check (
 drop policy if exists interview_prep_assessments_recruiter_delete on public.interview_prep_assessments;
 create policy interview_prep_assessments_recruiter_delete
 on public.interview_prep_assessments for delete to authenticated
-using (public.is_company_member(company_id) and status = 'pending_review');
+using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'pending_review');
 
 drop policy if exists interview_prep_assessments_admin_update on public.interview_prep_assessments;
 create policy interview_prep_assessments_admin_update
