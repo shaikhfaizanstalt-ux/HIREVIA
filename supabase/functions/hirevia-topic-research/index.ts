@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
     if (profileError || profile?.account_status !== "Active") return json({ error: "An active HireVia account is required." }, 403);
 
     const body = await req.json().catch(() => ({}));
-    const isStudentRequest = body.action === "request";
+    const isStudentRequest = body.action === undefined || body.action === "request";
     const isAdminCreate = body.action === "admin_create";
     if (isStudentRequest && profile?.role !== "student") return json({ error: "Only active student accounts can request topics." }, 403);
     if (isAdminCreate && profile?.role !== "admin") return json({ error: "Only active platform administrators can publish topics." }, 403);
