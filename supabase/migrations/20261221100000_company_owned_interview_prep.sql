@@ -226,5 +226,55 @@ grant select, insert, update, delete on public.interview_prep_questions to authe
 grant select, insert, delete on public.student_interview_prep_progress to authenticated;
 grant select, insert, delete on public.student_interview_prep_bookmarks to authenticated;
 
+
+-- Create the assessment and all of its questions in one transaction. This is
+-- SECURITY INVOKER so the same company-membership RLS policies remain enforced.
+create or replace function public.submit_company_interview_prep(
+  p_company_id uuid,
+  p_title text,
+  p_category text,
+  p_description text,
+  p_questions jsonb
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $
+declare
+  v_assessment_id uuid;
+begin
+  if auth.uid() is null or not public.is_company_member(p_company_id) then
+    raise exception 'You are not authorized to submit interview preparation for this company.';
+  end if;
+  if p_questions is null or jsonb_typeof(p_questions) <> 'array'
+     or jsonb_array_length(p_questions) < 1 or jsonb_array_length(p_questions) > 50 then
+    raise exception 'Add between 1 and 50 questions.';
+  end if;
+
+  insert into public.interview_prep_assessments
+    (company_id, title, category, description, status, created_by)
+  values
+    (p_company_id, btrim(p_title), p_category, coalesce(btrim(p_description), ''),
+     'pending_review', auth.uid())
+  returning id into v_assessment_id;
+
+  insert into public.interview_prep_questions
+    (assessment_id, title, question, answer, explanation, difficulty, sort_order)
+  select
+    v_assessment_id, btrim(q.title), btrim(q.question), btrim(q.answer),
+    coalesce(btrim(q.explanation), ''), q.difficulty, q.sort_order
+  from jsonb_to_recordset(p_questions) as q(
+    title text, question text, answer text, explanation text,
+    difficulty text, sort_order integer
+  );
+
+  return v_assessment_id;
+end;
+$;
+
+revoke all on function public.submit_company_interview_prep(uuid, text, text, text, jsonb) from public, anon;
+grant execute on function public.submit_company_interview_prep(uuid, text, text, text, jsonb) to authenticated;
+
 comment on table public.interview_prep_assessments is
   'Company-owned interview preparation assessments. Recruiters submit; active platform admins approve before student visibility.';
