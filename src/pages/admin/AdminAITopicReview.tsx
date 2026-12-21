@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useApp } from '../../context/AppContext';
 
 type TopicConcept = { name: string; explanation: string };
-type TopicQuestion = { question: string; answer: string; difficulty?: string; category?: string };
+type TopicQuestion = { question: string; answer: string; difficulty: string; category: string };
 type TopicSource = { url: string; title: string };
 type ReviewTopic = {
   id: string; topic_name: string; overview: string;
