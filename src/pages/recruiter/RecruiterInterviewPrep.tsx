@@ -68,7 +68,7 @@ export const RecruiterInterviewPrep: React.FC = () => {
     await load();
   };
 
-  const statusLabel = (status: string) => status === 'approved' ? 'Approved · visible to students' : status === 'rejected' ? 'Rejected · needs revision' : 'Pending Admin review';
+  const statusLabel = (status: string) => status === 'approved' ? 'Approved · visible to students' : status === 'rejected' ? 'Rejected · submit a revised copy' : 'Pending Admin review';
   const statusColor = (status: string) => status === 'approved' ? 'var(--status-success)' : status === 'rejected' ? 'var(--status-danger)' : 'var(--status-warning)';
 
   return <div className="space-y-6">
