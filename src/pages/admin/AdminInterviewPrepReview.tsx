@@ -33,12 +33,12 @@ export const AdminInterviewPrepReview: React.FC = () => {
     if (companyResult.error || questionResult.error) {
       pushToast('Some review details could not be loaded: ' + (companyResult.error?.message || questionResult.error?.message), 'error');
     }
-    const companyNames = new Map((companyResult.data || []).map((c: any) => [c.id, c.name]));
+    const companyNames = new Map<string, string>((companyResult.data || []).map((c: any) => [c.id, c.name] as [string, string]));
     const grouped = new Map<string, any[]>();
     for (const q of questionResult.data || []) grouped.set(q.assessment_id, [...(grouped.get(q.assessment_id) || []), q]);
     setItems(assessments.map((a: any) => ({ ...a, companyName: companyNames.get(a.company_id) || 'Unknown company', questions: grouped.get(a.id) || [] })));
     setLoading(false);
-  }, [pushToast]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
