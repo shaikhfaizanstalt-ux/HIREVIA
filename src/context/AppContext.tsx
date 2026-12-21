@@ -551,7 +551,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const loadWorkspaceData = async () => {
       const isAdmin = session.role === 'admin';
       const isStudent = session.role === 'student';
-        const shouldLoadAdminRecords = isAdmin;
+      const isRecruiter = session.role === 'recruiter';
+      const shouldLoadAdminRecords = isAdmin;
 
       const requests: Array<PromiseLike<any>> = [];
       const keys: string[] = [];
@@ -561,8 +562,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
         add('companies', supabase.from('companies').select('*').order('created_at', { ascending: false }));
       }
-      if (isStudent || isAdmin) {
-        add('assessments', supabase.from('assessments').select(isStudent ? '*' : '*, assessment_questions(*)').order('created_at', { ascending: false }));
+      if (isStudent || isAdmin || isRecruiter) {
+        add(
+          'assessments',
+          supabase.from('assessments')
+            .select(isStudent ? '*, companies(name)' : '*, companies(name), assessment_questions(*)')
+            .order('created_at', { ascending: false })
+        );
       }
       if (isStudent && liveStudent?.id) {
         add('attempts', supabase.from('assessment_attempts').select('*, assessments(title, category)').eq('student_id', liveStudent.id).order('completed_at', { ascending: false }));
@@ -586,12 +592,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (isStudent && loaded.assessments) {
-        const questionResults = await Promise.all(loaded.assessments.map((row: any) =>
-          (supabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
-        ));
+        const [questionResults, companyNamesResult] = await Promise.all([
+          Promise.all(loaded.assessments.map((row: any) =>
+            (supabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
+          )),
+          (supabase as any).rpc('get_assessment_company_names'),
+        ]);
         if (cancelled) return;
+        const companyNames = new Map<string, string>(
+          ((companyNamesResult.data || []) as Array<{ company_id: string; company_name: string }>)
+            .map((company): [string, string] => [company.company_id, company.company_name])
+        );
+        if (companyNamesResult.error) {
+          pushToast('Could not load assessment company names: ' + companyNamesResult.error.message, 'error');
+        }
         loaded.assessments = loaded.assessments.map((row: any, index: number) => ({
           ...row,
+          companies: row.companies || (row.company_id ? { name: companyNames.get(row.company_id) || null } : null),
           assessment_questions: (questionResults[index]?.data || []).map((question: any) => ({
             ...question,
             correct_index: -1,
@@ -620,6 +637,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (loaded.assessments) {
           next.assessments = loaded.assessments.map((row: any) => ({
             id: row.id, title: row.title, category: row.category, difficulty: row.difficulty,
+            companyId: row.company_id || undefined,
+            companyName: row.companies?.name || undefined,
             durationMinutes: row.duration_minutes, description: row.description || '',
             isActive: row.is_active,
             questions: (row.assessment_questions || []).sort((a: any, b: any) => a.order_index - b.order_index).map((q: any) => ({
@@ -1297,8 +1316,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!current) return false;
     const nextActive = !current.isActive;
     if (session) {
-      if (session.role !== 'admin') {
-        pushToast('Only a platform administrator can change assessment visibility.', 'error');
+      const canManage = session.role === 'admin'
+        || (session.role === 'recruiter' && !!liveCompany?.id && current.companyId === liveCompany.id);
+      if (!canManage) {
+        pushToast('You do not have permission to change this assessment.', 'error');
         return false;
       }
       try {
@@ -1312,27 +1333,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       assessments: prev.assessments.map((item) => item.id === assessmentId ? { ...item, isActive: nextActive } : item),
     }));
-    pushToast('Assessment visibility updated.');
+    pushToast(nextActive ? 'Assessment published and visible to students.' : 'Assessment paused and hidden from students.');
     return true;
   };
 
   const addAssessment = async (assessment: Omit<AssessmentItem, 'id'>): Promise<boolean> => {
     if (session) {
-      if (session.role !== 'admin') {
-        pushToast('Only a platform administrator can publish assessments.', 'error');
+      if (session.role !== 'admin' && session.role !== 'recruiter') {
+        pushToast('Only recruiters and platform administrators can publish assessments.', 'error');
         return false;
       }
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData.user || authData.user.id !== session.userId) {
-        pushToast('Your administrator session could not be confirmed.', 'error');
+      const companyId = session.role === 'recruiter' ? liveCompany?.id : null;
+      if (session.role === 'recruiter' && !companyId) {
+        pushToast('Your registered company could not be confirmed. Please refresh or contact an administrator.', 'error');
         return false;
       }
-      const { data: profile } = await supabase.from('profiles')
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user || authData.user.id !== session.userId) {
+        pushToast('Your sign-in session could not be confirmed.', 'error');
+        return false;
+      }
+      const { data: profile, error: profileError } = await supabase.from('profiles')
         .select('role, account_status').eq('id', authData.user.id).maybeSingle();
-      if (profile?.role !== 'admin' || profile.account_status !== 'Active') {
-        pushToast('An active administrator account is required to publish assessments.', 'error');
+      if (profileError || profile?.role !== session.role || profile.account_status !== 'Active') {
+        pushToast('Your active account permissions could not be confirmed.', 'error');
         return false;
       }
+
       let published: Awaited<ReturnType<typeof publishAssessment>>;
       try {
         published = await publishAssessment({
@@ -1342,6 +1369,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           duration_minutes: assessment.durationMinutes,
           description: assessment.description,
           is_active: assessment.isActive,
+          company_id: companyId,
           questions: assessment.questions.map((question, index) => ({
             question: question.question,
             code_snippet: question.codeSnippet || null,
@@ -1365,6 +1393,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         title: createdRow.title,
         category: createdRow.category as AssessmentCategory,
         difficulty: createdRow.difficulty as DifficultyLevel,
+        companyId: createdRow.company_id || undefined,
+        companyName: session.role === 'recruiter' ? liveCompany?.name : undefined,
         durationMinutes: createdRow.duration_minutes,
         description: createdRow.description,
         isActive: createdRow.is_active,
@@ -1381,7 +1411,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })),
       };
       setState((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
-      pushToast(`Assessment "${created.title}" published and saved.`);
+      pushToast(`Assessment "${created.title}" published for ${session.role === 'recruiter' ? liveCompany?.name : 'the HireVia platform'}.`);
       return true;
     }
 

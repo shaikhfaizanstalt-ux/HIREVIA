@@ -184,6 +184,7 @@ export type Database = {
       assessments: {
         Row: {
           category: string
+          company_id: string | null
           created_at: string
           description: string
           difficulty: string
@@ -196,6 +197,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           category: string
+          company_id?: string | null
           created_at?: string
           description: string
           difficulty: string
@@ -207,6 +209,7 @@ export type Database = {
         }
         Update: {
           category?: string
+          company_id?: string | null
           created_at?: string
           description?: string
           difficulty?: string
@@ -216,7 +219,15 @@ export type Database = {
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "assessments_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       colleges: {
         Row: {
