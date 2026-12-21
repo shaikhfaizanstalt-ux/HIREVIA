@@ -53,7 +53,7 @@ export const StudentInterviewPrep: React.FC = () => {
         id: 'legacy-' + c, company_id: '__general__', title: c + ' Fundamentals', category: c,
         description: 'Questions from the original HireVia preparation bank.',
       }));
-      setCompanies([{ id: '__general__', name: 'General Interview Preparation', industry: 'HireVia question bank' }, ...(co.data || [])]);
+      setCompanies([{ id: '__general__', name: 'General Interview Preparation', industry: 'HireVia question bank' }, ...(co.data || []).filter((company: Company) => (as.data || []).some((assessment: Assessment) => assessment.company_id === company.id))]);
       setAssessments([...(as.data || []), ...general]);
       setQuestions([
         ...(qs.data || []).map((q: any) => ({ ...q, source: 'company' as const })),
