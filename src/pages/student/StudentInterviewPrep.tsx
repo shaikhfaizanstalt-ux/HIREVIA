@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
+import { INTERVIEW_QUESTION_BANK } from '../../data/interviewQuestionBank';
 
 type Company = { id: string; name: string; industry?: string; description?: string };
 type Assessment = { id: string; company_id: string; title: string; category: string; description: string };
@@ -48,7 +49,7 @@ export const StudentInterviewPrep: React.FC = () => {
       if (cancelled) return;
       if (co.error) pushToast('Could not load the company directory: ' + co.error.message, 'error');
       if (as.error || qs.error) pushToast('Company interview preparation could not be fully loaded.', 'error');
-      const oldQuestions = legacy.data || [];
+      const oldQuestions = legacy.data?.length ? legacy.data : INTERVIEW_QUESTION_BANK;
       const general: Assessment[] = CATEGORIES.filter((c) => oldQuestions.some((q: any) => q.category === c)).map((c) => ({
         id: 'legacy-' + c, company_id: '__general__', title: c + ' Fundamentals', category: c,
         description: 'Questions from the original HireVia preparation bank.',
