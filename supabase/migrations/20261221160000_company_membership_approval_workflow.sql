@@ -311,7 +311,9 @@ begin
   select pg_get_functiondef(
     'public.provision_firebase_profile(text,text,text,text,text,text)'::regprocedure
   ) into v_definition;
-
+  v_definition := replace(v_definition, E'\r\n', E'\n');
+  v_old := replace(v_old, E'\r\n', E'\n');
+  v_new := replace(v_new, E'\r\n', E'\n');
   v_updated := replace(v_definition, v_old, v_new);
 
   if v_updated = v_definition then
