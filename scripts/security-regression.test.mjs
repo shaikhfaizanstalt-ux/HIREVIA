@@ -159,11 +159,11 @@ test('students cannot self-edit verified academic fields; admin workflow owns up
   assert.doesNotMatch(context, /college coordinator/);
 });
 
-test('company interview prep is recruiter-owned, admin-approved, and isolated by company', async () => {
+test('company interview prep is recruiter-owned, directly published, and isolated by company', async () => {
   const sql = await migration('20261221100000_company_owned_interview_prep.sql');
   assert.match(sql, /create table if not exists public\.interview_prep_assessments/);
   assert.match(sql, /create table if not exists public\.interview_prep_questions/);
-  assert.match(sql, /status = 'pending_review'/);
+  assert.match(sql, /status text not null default 'approved'/);
   assert.match(sql, /public\.is_company_member\(company_id\)/);
   assert.match(sql, /created_by = \(select auth\.uid\(\)\)/);
   assert.match(sql, /public\.is_admin\(\)/);
@@ -175,6 +175,8 @@ test('company interview prep is recruiter-owned, admin-approved, and isolated by
   assert.match(sql, /security invoker/);
   assert.match(sql, /jsonb_array_length\(p_questions\) < 1/);
   assert.match(sql, /grant execute on function public\.submit_company_interview_prep/);
+  assert.doesNotMatch(sql, /pending_review/);
+  assert.match(sql, /'approved', auth\.uid\(\)/);
   assert.match(sql, /alter table public\.interview_prep_assessments enable row level security/);
   assert.match(sql, /alter table public\.interview_prep_questions enable row level security/);
 });
