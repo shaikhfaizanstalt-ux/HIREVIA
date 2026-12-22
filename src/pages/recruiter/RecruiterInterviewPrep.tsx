@@ -62,17 +62,17 @@ export const RecruiterInterviewPrep: React.FC = () => {
       setSaving(false); pushToast('Could not submit assessment: ' + (submitError?.message || 'Unknown error'), 'error'); return;
     }
     setSaving(false); setFormOpen(false); reset();
-    pushToast('Submitted for Admin approval. Students will see it after approval.', 'success');
+    pushToast('Assessment published successfully. Students can now access it.', 'success');
     await load();
   };
 
-  const statusLabel = (status: string) => status === 'approved' ? 'Approved · visible to students' : status === 'rejected' ? 'Rejected · submit a revised copy' : 'Pending Admin review';
+  const statusLabel = (status: string) => status === 'approved' ? 'Published · visible to students' : 'Unpublished';
   const statusColor = (status: string) => status === 'approved' ? 'var(--status-success)' : status === 'rejected' ? 'var(--status-danger)' : 'var(--status-warning)';
 
   return <div className="space-y-6">
     <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div><h1 className="text-2xl font-bold tracking-tight">Interview Prep Management</h1>
-        <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Create company-specific interview preparation assessments for {activeCompany?.name || 'your company'}. Submissions require Admin approval.</p></div>
+        <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Create company-specific interview preparation assessments for {activeCompany?.name || 'your company'}. Published assessments are immediately available to students.</p></div>
       <button type="button" onClick={() => setFormOpen((v) => !v)} disabled={!activeCompany?.id}
         className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold"
         style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}><Plus className="w-4 h-4" />{formOpen ? 'Close form' : 'Create assessment'}</button>
@@ -98,10 +98,10 @@ export const RecruiterInterviewPrep: React.FC = () => {
           <label className="text-xs font-semibold">Explanation / tip<textarea rows={2} maxLength={3000} value={q.explanation} onChange={(e) => updateQuestion(index, { explanation: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }} /></label></div>
       </section>)}
       <div className="flex flex-col sm:flex-row gap-2"><button type="button" onClick={() => setQuestions((current) => [...current, emptyQuestion()])} className="rounded-lg border px-4 py-2.5 text-sm font-semibold" style={{ borderColor: 'var(--border-color)' }}><Plus className="inline w-4 h-4 mr-1" />Add another question</button>
-        <button type="submit" disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50" style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}>{saving ? 'Submitting…' : 'Submit for Admin approval'}</button></div>
+        <button type="submit" disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50" style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}>{saving ? 'Submitting…' : 'Publish assessment'}</button></div>
     </form>}
 
-    <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Your company submissions</h2><button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 text-xs" style={{ color: 'var(--text-secondary)' }}><RefreshCw className="w-3 h-3" />Refresh</button></div>
+    <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Your published assessments</h2><button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 text-xs" style={{ color: 'var(--text-secondary)' }}><RefreshCw className="w-3 h-3" />Refresh</button></div>
       {loading ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Loading submissions…</p> : items.length === 0 ? <div className="rounded-xl border p-8 text-center" style={{ borderColor: 'var(--border-color)' }}><p className="font-semibold">No interview prep assessments yet</p><p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Create your first company-specific assessment.</p></div> :
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{items.map((item) => <article key={item.id} className="rounded-xl border p-4 space-y-2" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-color)' }}><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>{item.category}</span><span className="text-xs font-semibold" style={{ color: statusColor(item.status) }}>{statusLabel(item.status)}</span></div><h3 className="font-semibold">{item.title}</h3><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{item.description || 'No description provided.'}</p><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{item.interview_prep_questions?.[0]?.count ?? 0} questions · {new Date(item.created_at).toLocaleDateString()}</p></article>)}</div>}
     </section>
