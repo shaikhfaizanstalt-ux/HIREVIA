@@ -1,4 +1,4 @@
--- Company-owned interview preparation content with Admin approval.
+-- Company-owned interview preparation content published directly by authorized company recruiters.
 -- Existing interview_questions and student tracking tables remain untouched.
 
 create table if not exists public.interview_prep_assessments (
@@ -7,8 +7,8 @@ create table if not exists public.interview_prep_assessments (
   title text not null check (char_length(btrim(title)) between 3 and 120),
   category text not null check (category in ('Technical', 'Programming', 'Aptitude & Reasoning', 'HR')),
   description text not null default '',
-  status text not null default 'pending_review'
-    check (status in ('pending_review', 'approved', 'rejected')),
+  status text not null default 'approved'
+    check (status in ('approved', 'rejected')),
   created_by uuid not null references public.profiles(id) on delete restrict,
   reviewed_by uuid references public.profiles(id) on delete set null,
   reviewed_at timestamptz,
@@ -75,7 +75,7 @@ drop policy if exists interview_prep_assessments_recruiter_insert on public.inte
 create policy interview_prep_assessments_recruiter_insert
 on public.interview_prep_assessments for insert to authenticated
 with check (
-  status = 'pending_review'
+  status = 'approved'
   and created_by = (select auth.uid())
   and public.is_company_member(company_id)
 );
@@ -83,10 +83,10 @@ with check (
 drop policy if exists interview_prep_assessments_recruiter_update on public.interview_prep_assessments;
 create policy interview_prep_assessments_recruiter_update
 on public.interview_prep_assessments for update to authenticated
-using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'pending_review')
+using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'approved')
 with check (
   public.is_company_member(company_id)
-  and status = 'pending_review'
+  and status = 'approved'
   and created_by = (select auth.uid())
   and reviewed_by is null
 );
@@ -94,7 +94,7 @@ with check (
 drop policy if exists interview_prep_assessments_recruiter_delete on public.interview_prep_assessments;
 create policy interview_prep_assessments_recruiter_delete
 on public.interview_prep_assessments for delete to authenticated
-using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'pending_review');
+using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'approved');
 
 drop policy if exists interview_prep_assessments_admin_update on public.interview_prep_assessments;
 create policy interview_prep_assessments_admin_update
@@ -128,7 +128,7 @@ on public.interview_prep_questions for insert to authenticated
 with check (
   exists (
     select 1 from public.interview_prep_assessments a
-    where a.id = assessment_id and a.status = 'pending_review'
+    where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
       and a.created_by = (select auth.uid())
   )
@@ -140,7 +140,7 @@ on public.interview_prep_questions for update to authenticated
 using (
   exists (
     select 1 from public.interview_prep_assessments a
-    where a.id = assessment_id and a.status = 'pending_review'
+    where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
       and a.created_by = (select auth.uid())
   )
@@ -148,7 +148,7 @@ using (
 with check (
   exists (
     select 1 from public.interview_prep_assessments a
-    where a.id = assessment_id and a.status = 'pending_review'
+    where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
       and a.created_by = (select auth.uid())
   )
@@ -160,7 +160,7 @@ on public.interview_prep_questions for delete to authenticated
 using (
   exists (
     select 1 from public.interview_prep_assessments a
-    where a.id = assessment_id and a.status = 'pending_review'
+    where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
       and a.created_by = (select auth.uid())
   )
@@ -256,7 +256,7 @@ begin
     (company_id, title, category, description, status, created_by)
   values
     (p_company_id, btrim(p_title), p_category, coalesce(btrim(p_description), ''),
-     'pending_review', auth.uid())
+     'approved', auth.uid())
   returning id into v_assessment_id;
 
   insert into public.interview_prep_questions
@@ -277,4 +277,4 @@ revoke all on function public.submit_company_interview_prep(uuid, text, text, te
 grant execute on function public.submit_company_interview_prep(uuid, text, text, text, jsonb) to authenticated;
 
 comment on table public.interview_prep_assessments is
-  'Company-owned interview preparation assessments. Recruiters submit; active platform admins approve before student visibility.';
+  'Company-owned interview preparation assessments. Authorized company recruiters publish directly for student visibility.';
