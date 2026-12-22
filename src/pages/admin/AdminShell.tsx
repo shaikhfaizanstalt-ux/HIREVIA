@@ -7,7 +7,6 @@ import {
   CheckSquare,
   ClipboardCheck,
   BrainCircuit,
-  BookOpen,
   LayoutDashboard,
   Settings,
   Users,
@@ -19,7 +18,6 @@ import { supabase } from '../../lib/supabase';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminAssessments } from './AdminAssessments';
 import { AdminAITopicReview } from './AdminAITopicReview';
-import { AdminInterviewPrepReview } from './AdminInterviewPrepReview';
 import { AdminDashboard } from './AdminDashboard';
 import { AdminColleges } from './AdminColleges';
 import { AdminJobApprovals } from './AdminJobApprovals';
@@ -61,7 +59,6 @@ export const AdminShell: React.FC = () => {
     { label: 'Job Approvals', to: '/admin/approvals', icon: CheckSquare, badge: pendingCount },
     { label: 'Assessments', to: '/admin/assessments', icon: ClipboardCheck },
     { label: 'Manage Topics', to: '/admin/ai-topic-review', icon: BrainCircuit },
-    { label: 'Interview Prep Review', to: '/admin/interview-prep-review', icon: BookOpen },
     { label: 'Analytics', to: '/admin/analytics', icon: BarChart3 },
     { label: 'Settings', to: '/admin/settings', icon: Settings },
   ];
@@ -76,7 +73,6 @@ export const AdminShell: React.FC = () => {
         <Route path="approvals" element={<AdminJobApprovals />} />
         <Route path="assessments" element={<AdminAssessments />} />
         <Route path="ai-topic-review" element={<AdminAITopicReview />} />
-        <Route path="interview-prep-review" element={<AdminInterviewPrepReview />} />
         <Route path="analytics" element={<AdminAnalytics />} />
         <Route path="settings" element={<RoleSettingsView role="admin" />} />
       </Routes>
