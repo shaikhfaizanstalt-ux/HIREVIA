@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
 import { INTERVIEW_QUESTION_BANK } from '../../data/interviewQuestionBank';
 
 type Company = { id: string; name: string; industry?: string; description?: string };

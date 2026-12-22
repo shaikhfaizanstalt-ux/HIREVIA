@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { useApp } from '../context/AppContext';
+import { auth } from '../lib/firebase';
 import { UserRole } from '../types';
-import { supabase } from '../lib/supabase';
 import { getPasswordPolicyError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
+
 
 interface RoleSettingsViewProps {
   role: UserRole;
@@ -16,48 +18,59 @@ export const RoleSettingsView: React.FC<RoleSettingsViewProps> = ({ role }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const handlePasswordUpdate = async (e: React.FormEvent) => {
+    const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!session?.email || !session.userId) {
       pushToast('Your signed-in account could not be confirmed.', 'error');
       return;
     }
+
     if (!currentPassword) {
       pushToast('Enter your current password to continue.', 'error');
       return;
     }
+
     const passwordPolicyError = getPasswordPolicyError(newPassword);
     if (passwordPolicyError) {
       pushToast(passwordPolicyError, 'error');
       return;
     }
+
     if (newPassword !== confirmPassword) {
       pushToast('The new password and confirmation do not match.', 'error');
       return;
     }
+
     if (newPassword === currentPassword) {
       pushToast('Choose a password different from your current password.', 'error');
       return;
     }
 
     setIsUpdatingPassword(true);
+
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-        current_password: currentPassword,
-      });
-      if (updateError) {
-        if (/current password/i.test(updateError.message)) {
-          throw new Error('Your current password is incorrect. Please try again.');
-        }
-        throw updateError;
+      const user = auth.currentUser;
+
+      if (!user?.email || user.email.toLowerCase() !== session.email.toLowerCase()) {
+        throw new Error('Your Firebase account could not be confirmed. Please sign in again.');
       }
+
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+
       pushToast('Your account password was updated successfully.');
     } catch (error) {
-      pushToast(error instanceof Error ? error.message : 'Password update failed. Please try again.', 'error');
+      pushToast(
+        error instanceof Error ? error.message : 'Password update failed. Please try again.',
+        'error'
+      );
     } finally {
       setIsUpdatingPassword(false);
     }

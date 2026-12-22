@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { legacySupabaseAuth as supabase } from '../lib/supabase';
 
 export async function signInWithPassword(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({

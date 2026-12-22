@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Crown } from 'lucide-react';
 import { DashboardLayout, NavItem } from '../../components/DashboardLayout';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
+import { auth } from '../../lib/firebase';
 import { OwnerDashboard } from './OwnerDashboard';
 
 export const OwnerShell: React.FC = () => {
@@ -11,8 +12,8 @@ export const OwnerShell: React.FC = () => {
   useEffect(() => {
     let active = true;
     const verify = async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { if (active) setAccess('denied'); return; }
+      const user = auth.currentUser;
+      if (!user) { if (active) setAccess('denied'); return; }
       const { error } = await (supabase as any).rpc('owner_list_profiles');
       if (active) setAccess(error ? 'denied' : 'allowed');
     };

@@ -1,5 +1,21 @@
 project_id = "iublrxjhjixalglonfka"
 
+# Trust Firebase ID tokens for local Supabase Data API access.
+[auth.third_party.firebase]
+enabled = true
+project_id = "hirevia-3c9a6"
+
+# Firebase ID tokens are not Supabase Auth JWTs. Each handler performs
+# Firebase Admin verification, including issuer, audience and revocation.
+[functions.firebase-link-account]
+verify_jwt = false
+
+[functions.firebase-provision-account]
+verify_jwt = false
+
+[functions.firebase-save-pending-registration]
+verify_jwt = false
+
 # This function accepts either a Supabase Auth JWT or a Firebase ID token.
 # It performs provider-specific verification inside the handler before any data access.
 [functions.hirevia-topic-research]

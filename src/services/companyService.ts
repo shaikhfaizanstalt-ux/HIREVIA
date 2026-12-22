@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { firebaseSupabase as supabase } from '../lib/supabase';
 import type { Database } from '../types/database';
 
 export type CompanyProfilePatch = Database['public']['Tables']['companies']['Update'];

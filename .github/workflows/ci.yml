@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/firebase-auth-migration]
   pull_request:
     branches: [main]
 
@@ -18,7 +18,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.12.0
           cache: npm
       - name: Set up Deno
         uses: denoland/setup-deno@v2
@@ -32,5 +32,11 @@ jobs:
         run: npm run lint
       - name: Build production bundle
         run: npm run build
+      - name: Type-check Firebase Supabase Edge Functions
+        run: |
+          deno check supabase/functions/firebase-link-account/index.ts
+          deno check supabase/functions/firebase-save-pending-registration/index.ts
+          deno check supabase/functions/firebase-provision-account/index.ts
+
       - name: Type-check AI research Edge Function
         run: deno check supabase/functions/hirevia-topic-research/index.ts

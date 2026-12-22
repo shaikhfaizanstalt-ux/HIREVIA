@@ -14,7 +14,8 @@ import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { ThemeToggle } from './ThemeToggle';
-import { supabase } from '../lib/supabase';
+import { firebaseSupabase as supabase } from '../lib/supabase';
+import { auth } from '../lib/firebase';
 
 export interface NavItem {
   label: string;
@@ -105,30 +106,29 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     };
   }, [sidebarOpen]);
 
-  // Every role workspace requires a real Supabase session whose profile role matches the route.
-  // This blocks local/demo role impersonation and direct URL access without authentication.
+  // Every role workspace requires a verified Firebase identity mapped to an active Hirevia profile.
   useEffect(() => {
     let active = true;
     setAccessState('checking');
     const verifyWorkspaceAccess = async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      const user = auth.currentUser;
       if (!active) return;
-      if (authError || !user) { setAccessState('denied'); return; }
+      if (!user?.email) { setAccessState('denied'); return; }
       const { data: profile, error: profileError } = await supabase
-        .from('profiles').select('role, account_status').eq('id', user.id).maybeSingle();
+        .from('profiles').select('id, role, account_status').eq('email', user.email.trim().toLowerCase()).maybeSingle();
       if (!active) return;
       if (profileError || profile?.role !== role || profile.account_status !== 'Active') {
         setAccessState('denied');
         return;
       }
-      // On a page refresh, Supabase restores its session before AppContext finishes
-      // loading the matching profile. Wait for that context session instead of
+      // On a page refresh, Firebase restores its session before AppContext finishes
+      // loading the mapped profile. Wait for that context session instead of
       // incorrectly redirecting a legitimate signed-in user.
       if (!session?.userId) {
         setAccessState('checking');
         return;
       }
-      if (session.userId !== user.id || session.role !== role) {
+      if (session.userId !== profile.id || session.role !== role) {
         setAccessState('denied');
         return;
       }

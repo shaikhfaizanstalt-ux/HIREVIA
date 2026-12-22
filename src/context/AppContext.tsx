@@ -21,8 +21,10 @@ import {
   UserRole,
   AppNotification,
 } from '../types';
-import { supabase } from '../lib/supabase';
-import { signInWithPassword, registerWithPassword as registerAuthUser, signOut } from '../services/authService';
+import { firebaseSupabase } from '../lib/supabase';
+import { auth } from '../lib/firebase';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { firebaseSignIn, firebaseRegister, firebaseSignOutUser } from '../services/firebaseAuthService';
 import { updateOwnStudentProfile } from '../services/studentService';
 import { updateOwnCompanyProfile } from '../services/companyService';
 import { createRecruiterJob, updateRecruiterJob, closeRecruiterJob } from '../services/jobService';
@@ -248,15 +250,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (session?.role !== 'admin' || !session.userId) return;
     let cancelled = false;
     const loadGovernanceRecords = async () => {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const firebaseUser = auth.currentUser;
       if (cancelled) return;
-      if (authError || !authData.user || authData.user.id !== session.userId) {
+      if (!firebaseUser || !firebaseUser.email) {
         pushToast('Admin session could not be confirmed. Please sign out and sign in again.', 'error');
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles').select('role, account_status').eq('id', authData.user.id).maybeSingle();
+      const { data: profile, error: profileError } = await firebaseSupabase
+        .from('profiles').select('role, account_status').eq('id', session.userId).maybeSingle();
       if (cancelled) return;
       if (profileError || profile?.role !== 'admin' || profile.account_status !== 'Active') {
         pushToast('Your active Admin permissions could not be confirmed. Please sign in again.', 'error');
@@ -264,8 +266,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const [{ data: companyRows, error: companyError }, { data: collegeRows, error: collegeError }] = await Promise.all([
-        supabase.from('companies').select('*').order('created_at', { ascending: false }),
-        supabase.from('colleges').select('*').order('created_at', { ascending: false }),
+        firebaseSupabase.from('companies').select('*').order('created_at', { ascending: false }),
+        firebaseSupabase.from('colleges').select('*').order('created_at', { ascending: false }),
       ]);
       if (cancelled) return;
       if (companyError) {
@@ -291,12 +293,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { cancelled = true; };
   }, [session?.role, session?.userId]);
 
-  // Supabase owns session persistence. Restore the authenticated profile on startup
-  // and keep the app session synchronized with sign-in/sign-out events.
+  // Firebase owns session persistence. Resolve the linked Hirevia profile and
+  // keep the app session synchronized with Firebase sign-in/sign-out events.
   useEffect(() => {
     let active = true;
-    const applyUserSession = async (user: { id: string; email?: string } | null) => {
+    const applyUserSession = async (user: FirebaseUser | null) => {
       if (!user) {
+        if (active) {
+          setSession(null);
+          setAuthReady(true);
+          setLiveStudent(null);
+          setLiveCompany(null);
+          setState(DEFAULT_STATE);
+        }
+        return;
+      }
+      if (!user.emailVerified) {
         if (active) {
           setSession(null);
           setAuthReady(true);
@@ -308,11 +320,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setLiveStudent(null);
       setLiveCompany(null);
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, role, full_name, email, account_status')
-        .eq('id', user.id)
-        .maybeSingle();
+      let data: any = null;
+      let error: any = null;
+      // Firebase's auth-state event can fire before the server-side identity link
+      // and authenticated Postgres claim are ready. Retry briefly during sign-in.
+      for (let attempt = 0; attempt < 15 && active; attempt += 1) {
+        if (attempt > 0) {
+          await user.getIdToken(true);
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
+        }
+        const result = await firebaseSupabase
+          .from('profiles')
+          .select('id, role, full_name, email, account_status')
+          .eq('email', (user.email || '').trim().toLowerCase())
+          .maybeSingle();
+        data = result.data;
+        error = result.error;
+        if (data) break;
+      }
 
       if (!active) return;
       if (error || !data) {
@@ -335,17 +360,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // Load the real role-specific row linked to this authenticated profile.
       if (role === 'student') {
-        const { data: row, error: rowError } = await supabase
+        const { data: row, error: rowError } = await firebaseSupabase
           .from('students')
           .select('*')
-          .eq('profile_id', user.id)
+          .eq('profile_id', data.id)
           .maybeSingle();
         if (rowError) {
           pushToast('Your student profile record could not be loaded.', 'error');
         } else if (row) {
           let collegeName = '';
           if (row.college_id) {
-            const { data: collegeRow } = await supabase
+            const { data: collegeRow } = await firebaseSupabase
               .from('colleges')
               .select('name')
               .eq('id', row.college_id)
@@ -377,14 +402,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
       } else if (role === 'recruiter') {
-        const { data: membership, error: membershipError } = await supabase
+        const { data: membership, error: membershipError } = await firebaseSupabase
           .from('company_memberships')
           .select('company_id, companies(*)')
-          .eq('profile_id', user.id)
+          .eq('profile_id', data.id)
           .maybeSingle();
         const { data: legacyRow, error: legacyError } = membership
           ? { data: null, error: null }
-          : await supabase.from('companies').select('*').eq('profile_id', user.id).maybeSingle();
+          : await firebaseSupabase.from('companies').select('*').eq('profile_id', data.id).maybeSingle();
         const row = membership?.companies || legacyRow;
         const rowError = membershipError || legacyError;
         if (rowError) {
@@ -418,31 +443,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuthReady(true);
     };
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
-      if (event === 'SIGNED_OUT' || !authSession) {
-        if (event === 'SIGNED_OUT') {
-          setSession(null); setAuthReady(true);
-          setLiveStudent(null); setLiveCompany(null);
-          setState(DEFAULT_STATE);
-        }
-        return;
-      }
-      // Defer Supabase data access until after the auth callback completes.
-      window.setTimeout(() => { void applyUserSession(authSession.user); }, 0);
-    });
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        pushToast('Could not restore your sign-in session. Please sign in again.', 'error');
-        if (active) setAuthReady(true);
-        return;
-      }
-      if (data.session) void applyUserSession(data.session.user);
-      else if (active) { setSession(null); setAuthReady(true); }
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      void applyUserSession(user);
     });
 
     return () => {
       active = false;
-      authListener.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
@@ -456,7 +463,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({ ...prev, jobs: [] }));
 
     const loadJobs = async () => {
-      const { data, error } = await supabase
+      const { data, error } = await firebaseSupabase
         .from('jobs')
         .select('*, companies(name, initials)')
         .order('posted_at', { ascending: false });
@@ -486,7 +493,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let cancelled = false;
 
     const loadApplications = async () => {
-      const { data, error } = await supabase
+      const { data, error } = await firebaseSupabase
         .from('applications')
         .select('*, students(*, colleges(name))')
         .order('applied_at', { ascending: false });
@@ -559,24 +566,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const add = (key: string, request: PromiseLike<any>) => { keys.push(key); requests.push(request); };
 
       if (shouldLoadAdminRecords) {
-        add('students', supabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
-        add('companies', supabase.from('companies').select('*').order('created_at', { ascending: false }));
+        add('students', firebaseSupabase.from('students').select('*, colleges(name)').order('created_at', { ascending: false }));
+        add('companies', firebaseSupabase.from('companies').select('*').order('created_at', { ascending: false }));
       }
-      if (isStudent || isAdmin || isRecruiter) {
+
+          if (isStudent || isAdmin || isRecruiter) {
         add(
           'assessments',
-          supabase.from('assessments')
+          firebaseSupabase
+            .from('assessments')
             .select(isStudent ? '*, companies(name)' : '*, companies(name), assessment_questions(*)')
             .order('created_at', { ascending: false })
         );
       }
+
+      
       if (isStudent && liveStudent?.id) {
-        add('attempts', supabase.from('assessment_attempts').select('*, assessments(title, category)').eq('student_id', liveStudent.id).order('completed_at', { ascending: false }));
+        add('attempts', firebaseSupabase.from('assessment_attempts').select('*, assessments(title, category)').eq('student_id', liveStudent.id).order('completed_at', { ascending: false }));
       }
-      add('notifications', supabase.from('notifications').select('*').eq('recipient_profile_id', session.userId).order('created_at', { ascending: false }));
+      add('notifications', firebaseSupabase.from('notifications').select('*').eq('recipient_profile_id', session.userId).order('created_at', { ascending: false }));
       if (isAdmin) {
-        add('reports', supabase.from('reports').select('*').order('created_at', { ascending: false }));
-        add('activities', supabase.from('platform_activities').select('*').order('created_at', { ascending: false }).limit(50));
+        add('reports', firebaseSupabase.from('reports').select('*').order('created_at', { ascending: false }));
+        add('activities', firebaseSupabase.from('platform_activities').select('*').order('created_at', { ascending: false }).limit(50));
       }
 
       const results = await Promise.all(requests);
@@ -592,23 +603,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (isStudent && loaded.assessments) {
-        const [questionResults, companyNamesResult] = await Promise.all([
-          Promise.all(loaded.assessments.map((row: any) =>
-            (supabase as any).rpc('get_assessment_questions', { p_assessment_id: row.id })
-          )),
-          (supabase as any).rpc('get_assessment_company_names'),
-        ]);
-        if (cancelled) return;
-        const companyNames = new Map<string, string>(
-          ((companyNamesResult.data || []) as Array<{ company_id: string; company_name: string }>)
-            .map((company): [string, string] => [company.company_id, company.company_name])
+
+                 const questionResults = await Promise.all(
+          loaded.assessments.map((row: any) =>
+            (firebaseSupabase as any).rpc('get_assessment_questions', {
+              p_assessment_id: row.id,
+            })
+          )
         );
-        if (companyNamesResult.error) {
-          pushToast('Could not load assessment company names: ' + companyNamesResult.error.message, 'error');
-        }
-        loaded.assessments = loaded.assessments.map((row: any, index: number) => ({
-          ...row,
-          companies: row.companies || (row.company_id ? { name: companyNames.get(row.company_id) || null } : null),
+        loaded.assessments = loaded.assessments.map((row: any, index: number) => ({ ...row,
+          companies: row.companies || null,
           assessment_questions: (questionResults[index]?.data || []).map((question: any) => ({
             ...question,
             correct_index: -1,
@@ -695,7 +699,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const refreshNotifications = async () => {
       if (document.visibilityState !== 'visible') return;
-      const { data, error } = await supabase
+      const { data, error } = await firebaseSupabase
         .from('notifications')
         .select('*')
         .eq('recipient_profile_id', session.userId)
@@ -787,23 +791,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ];
 
   const loginWithPassword: AppContextValue['loginWithPassword'] = async (email, password, expectedRole) => {
-    const user = await signInWithPassword(email, password);
-    const { data: profile, error: profileError } = await supabase
+    const user = await firebaseSignIn(email, password);
+    const { data: profile, error: profileError } = await firebaseSupabase
       .from('profiles')
       .select('id, role, full_name, email, account_status')
-      .eq('id', user.id)
+      .eq('email', (user.email || email).trim().toLowerCase())
       .maybeSingle();
     if (profileError) throw new Error(profileError.message);
     if (!profile) {
-      await signOut();
-      throw new Error('Your account exists, but its Hirevia profile is missing. Please contact support.');
+      await firebaseSignOutUser();
+      throw new Error('Your Firebase account is not linked to a Hirevia profile. Please contact support.');
     }
     if (profile.account_status !== 'Active') {
-      await signOut();
+      await firebaseSignOutUser();
       throw new Error('This account is suspended or inactive. Contact a platform administrator.');
     }
     if (profile.role !== expectedRole) {
-      await signOut();
+      await firebaseSignOutUser();
       throw new Error(`This account is registered as ${profile.role}, not ${expectedRole}. Choose the correct role and try again.`);
     }
     setSession({
@@ -815,13 +819,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const registerWithPassword: AppContextValue['registerWithPassword'] = async (payload) =>
-    registerAuthUser(payload);
+  const registerWithPassword: AppContextValue['registerWithPassword'] = async (payload) => {
+    await firebaseRegister(payload);
+    return { needsEmailConfirmation: true };
+  };
 
   const logout = async () => {
-    await signOut();
+    await firebaseSignOutUser();
     setSession(null);
-          setLiveStudent(null); setLiveCompany(null);
+    setLiveStudent(null);
+    setLiveCompany(null);
     setState(DEFAULT_STATE);
   };
 
@@ -848,7 +855,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       void updateOwnStudentProfile(session.userId, dbPatch).then(async () => {
         if (patch.name !== undefined) {
-          const { error: profileError } = await supabase.from('profiles')
+          const { error: profileError } = await firebaseSupabase.from('profiles')
             .update({ full_name: patch.name, updated_at: new Date().toISOString() })
             .eq('id', session.userId);
           if (profileError) {
@@ -1072,8 +1079,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Re-check the authoritative database values immediately before inserting.
       // The UI can be stale; the database policy remains the final eligibility guard.
       const [{ data: verifiedStudent, error: studentCheckError }, { data: currentJob, error: jobCheckError }] = await Promise.all([
-        supabase.from('students').select('cgpa, college_id, account_status').eq('id', liveStudent.id).maybeSingle(),
-        supabase.from('jobs').select('min_cgpa, approval_status, is_active, deadline').eq('id', jobId).maybeSingle(),
+        firebaseSupabase.from('students').select('cgpa, college_id, account_status').eq('id', liveStudent.id).maybeSingle(),
+        firebaseSupabase.from('jobs').select('min_cgpa, approval_status, is_active, deadline').eq('id', jobId).maybeSingle(),
       ]);
       if (studentCheckError || jobCheckError) {
         const message = 'We could not verify your saved academic record and job requirements. Please refresh and try again.';
@@ -1105,7 +1112,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const dbError = (typeof error === 'object' && error !== null ? error : {}) as {
           code?: string; message?: string; details?: string; hint?: string;
         };
-        const message = dbError.code === '23505'
+                const message = dbError.code === '23505'
           ? 'You have already applied to this opportunity.'
           : dbError.code === '42501'
             ? 'The application was blocked by the eligibility or account-permission checks. Refresh your profile and contact a HireVia administrator if your verified details need correction.'
@@ -1382,17 +1389,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Your registered company could not be confirmed. Please refresh or contact an administrator.', 'error');
         return false;
       }
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user || authData.user.id !== session.userId) {
+
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser || !session.userId) {
         pushToast('Your sign-in session could not be confirmed.', 'error');
         return false;
       }
-      const { data: profile, error: profileError } = await supabase.from('profiles')
-        .select('role, account_status').eq('id', authData.user.id).maybeSingle();
+
+      const { data: profile, error: profileError } = await firebaseSupabase.from('profiles')
+        .select('role, account_status').eq('id', session.userId).maybeSingle();
+
       if (profileError || profile?.role !== session.role || profile.account_status !== 'Active') {
         pushToast('Your active account permissions could not be confirmed.', 'error');
         return false;
       }
+     
 
       let published: Awaited<ReturnType<typeof publishAssessment>>;
       try {
@@ -1467,7 +1478,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only an administrator can change drive eligibility.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('students')
+      const { data, error } = await firebaseSupabase.from('students')
         .update({ eligible_for_drives: nextEligible, updated_at: new Date().toISOString() })
         .eq('id', studentId).select('id').maybeSingle();
       if (error || !data) {
@@ -1492,7 +1503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pushToast('Only an administrator can update placement status.', 'error');
         return false;
       }
-      const { data, error } = await supabase.from('students')
+      const { data, error } = await firebaseSupabase.from('students')
         .update({ placement_status: placementStatus, updated_at: new Date().toISOString() })
         .eq('id', studentId).select('id').maybeSingle();
       if (error || !data) {
@@ -1531,7 +1542,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (patch.graduationYear !== undefined) dbPatch.graduation_year = patch.graduationYear || null;
     if (patch.cgpa !== undefined) dbPatch.cgpa = patch.cgpa;
 
-    const update = supabase.from('students').update({
+    const update = firebaseSupabase.from('students').update({
       ...dbPatch,
       updated_at: new Date().toISOString(),
     }).eq('id', studentId);
@@ -1554,13 +1565,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     id: string,
     accountStatus: AccountStatus
   ) => {
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user || session?.role !== 'admin' || session.userId !== authData.user.id) {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser || session?.role !== 'admin' || !session.userId) {
       pushToast('Only a confirmed administrator can change account status.', 'error');
       return;
     }
-    const { data: adminProfile, error: adminError } = await supabase
-      .from('profiles').select('role, account_status').eq('id', authData.user.id).maybeSingle();
+    const { data: adminProfile, error: adminError } = await firebaseSupabase
+      .from('profiles').select('role, account_status').eq('id', session.userId).maybeSingle();
     if (adminError || adminProfile?.role !== 'admin' || adminProfile.account_status !== 'Active') {
       pushToast('Active administrator permissions could not be confirmed.', 'error');
       return;
@@ -1588,8 +1599,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const company = state.companies.find((item) => item.id === companyId);
     if (!company) return;
     const nextVerified = !company.verified;
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user || authData.user.id !== session.userId) {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser || !session.userId) {
       pushToast('Your administrator session could not be confirmed.', 'error');
       return;
     }
@@ -1610,8 +1621,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const college = state.colleges.find((item) => item.id === collegeId);
     if (!college) return;
     const nextVerified = !college.verified;
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user || authData.user.id !== session.userId) {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser || !session.userId) {
       pushToast('Your administrator session could not be confirmed.', 'error');
       return;
     }
@@ -1639,7 +1650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await firebaseSupabase
         .from('jobs')
         .update({
           approval_status: approvalStatus,
@@ -1721,7 +1732,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const markNotificationRead = async (notifId: string): Promise<void> => {
     if (session) {
-      const { error } = await supabase.from('notifications')
+      const { error } = await firebaseSupabase.from('notifications')
         .update({ read: true })
         .eq('id', notifId).eq('recipient_profile_id', session.userId);
       if (error) {
@@ -1740,7 +1751,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const markAllNotificationsRead = async (role: UserRole): Promise<void> => {
     if (session) {
       if (session.role !== role) return;
-      const { error } = await supabase.from('notifications')
+      const { error } = await firebaseSupabase.from('notifications')
         .update({ read: true })
         .eq('recipient_profile_id', session.userId).eq('read', false);
       if (error) {

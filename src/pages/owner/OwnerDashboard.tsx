@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, ShieldOff, Crown, RefreshCw, Lock } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
+import { auth } from '../../lib/firebase';
 
 type AccountRow = {
   id: string;
@@ -39,13 +40,16 @@ export const OwnerDashboard: React.FC = () => {
 
   useEffect(() => {
     mountedRef.current = true;
-    void supabase.auth.getUser().then(({ data, error: authError }) => {
-      if (!mountedRef.current) return;
-      if (authError) setError('Could not verify the current account. Refresh and try again.');
-      else setCurrentUserId(data.user?.id || '');
-    }).catch(() => {
-      if (mountedRef.current) setError('Could not verify the current account. Refresh and try again.');
-    });
+    const user = auth.currentUser;
+    if (user?.email) {
+      void supabase.from('profiles').select('id').eq('email', user.email.trim().toLowerCase()).maybeSingle().then(({ data, error: profileError }) => {
+        if (!mountedRef.current) return;
+        if (profileError) setError('Could not verify the current account. Refresh and try again.');
+        else setCurrentUserId(data?.id || '');
+      });
+    } else {
+      setError('Could not verify the current account. Refresh and try again.');
+    }
     void loadAccounts();
     return () => { mountedRef.current = false; };
   }, []);

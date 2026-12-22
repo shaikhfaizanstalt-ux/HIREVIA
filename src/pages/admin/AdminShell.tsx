@@ -14,7 +14,8 @@ import {
 import { DashboardLayout, NavItem } from '../../components/DashboardLayout';
 import { RoleSettingsView } from '../../components/RoleSettingsView';
 import { useApp } from '../../context/AppContext';
-import { supabase } from '../../lib/supabase';
+import { firebaseSupabase as supabase } from '../../lib/supabase';
+import { auth } from '../../lib/firebase';
 import { AdminAnalytics } from './AdminAnalytics';
 import { AdminAssessments } from './AdminAssessments';
 import { AdminAITopicReview } from './AdminAITopicReview';
@@ -36,6 +37,7 @@ export const AdminShell: React.FC = () => {
         if (active) setAccessState('denied');
         return;
       }
+
       const { data: profile, error } = await supabase
         .from('profiles')
         .select('role, account_status')

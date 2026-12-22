@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { firebaseSupabase as supabase } from '../lib/supabase';
 import type { AccountStatus } from '../types';
 
 export async function updateGovernedAccountStatus(

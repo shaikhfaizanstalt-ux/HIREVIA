@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/database';
+import { auth as firebaseAuth } from './firebase';
 
 interface SupabaseEnvConfig {
   url: string;
@@ -50,7 +51,7 @@ function validateSupabaseEnv(): SupabaseEnvConfig {
 const { url: supabaseUrl, publishableKey: supabasePublishableKey } =
   validateSupabaseEnv();
 
-export const supabase: SupabaseClient<Database> = createClient<Database>(
+export const legacySupabaseAuth: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl,
   supabasePublishableKey,
   {
@@ -61,3 +62,24 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
     },
   }
 );
+
+// All application database access must carry the Firebase ID token.
+
+export const firebaseSupabase: SupabaseClient<Database> = createClient<Database>(
+  supabaseUrl,
+  supabasePublishableKey,
+  {
+    accessToken: async () => {
+      const user = firebaseAuth.currentUser;
+      return user ? user.getIdToken() : null;
+    },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  },
+);
+
+// Default export for database consumers: Firebase ID token -> Supabase RLS.
+export const supabase = firebaseSupabase;
