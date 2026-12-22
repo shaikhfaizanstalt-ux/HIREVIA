@@ -1108,7 +1108,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const message = dbError.code === '23505'
           ? 'You have already applied to this opportunity.'
           : dbError.code === '42501'
-            ? 'The application was blocked by the eligibility or account-permission checks. Refresh your profile and contact your college coordinator if your verified details are correct.'
+            ? 'The application was blocked by the eligibility or account-permission checks. Refresh your profile and contact a HireVia administrator if your verified details need correction.'
             : dbError.message || dbError.details || dbError.hint || (error instanceof Error ? error.message : 'An unexpected database error occurred.');
         pushToast('Could not submit your application: ' + message, 'error');
         return { ok: false, message };
