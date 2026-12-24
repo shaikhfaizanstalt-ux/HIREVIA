@@ -76,25 +76,25 @@ create policy interview_prep_assessments_recruiter_insert
 on public.interview_prep_assessments for insert to authenticated
 with check (
   status = 'approved'
-  and created_by = (select auth.uid())
+  and created_by = (select public.current_profile_id())
   and public.is_company_member(company_id)
 );
 
 drop policy if exists interview_prep_assessments_recruiter_update on public.interview_prep_assessments;
 create policy interview_prep_assessments_recruiter_update
 on public.interview_prep_assessments for update to authenticated
-using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'approved')
+using (public.is_company_member(company_id) and created_by = (select public.current_profile_id()) and status = 'approved')
 with check (
   public.is_company_member(company_id)
   and status = 'approved'
-  and created_by = (select auth.uid())
+  and created_by = (select public.current_profile_id())
   and reviewed_by is null
 );
 
 drop policy if exists interview_prep_assessments_recruiter_delete on public.interview_prep_assessments;
 create policy interview_prep_assessments_recruiter_delete
 on public.interview_prep_assessments for delete to authenticated
-using (public.is_company_member(company_id) and created_by = (select auth.uid()) and status = 'approved');
+using (public.is_company_member(company_id) and created_by = (select public.current_profile_id()) and status = 'approved');
 
 drop policy if exists interview_prep_assessments_admin_update on public.interview_prep_assessments;
 create policy interview_prep_assessments_admin_update
@@ -130,7 +130,7 @@ with check (
     select 1 from public.interview_prep_assessments a
     where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
-      and a.created_by = (select auth.uid())
+      and a.created_by = (select public.current_profile_id())
   )
 );
 
@@ -142,7 +142,7 @@ using (
     select 1 from public.interview_prep_assessments a
     where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
-      and a.created_by = (select auth.uid())
+      and a.created_by = (select public.current_profile_id())
   )
 )
 with check (
@@ -150,7 +150,7 @@ with check (
     select 1 from public.interview_prep_assessments a
     where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
-      and a.created_by = (select auth.uid())
+      and a.created_by = (select public.current_profile_id())
   )
 );
 
@@ -162,7 +162,7 @@ using (
     select 1 from public.interview_prep_assessments a
     where a.id = assessment_id and a.status = 'approved'
       and public.is_company_member(a.company_id)
-      and a.created_by = (select auth.uid())
+      and a.created_by = (select public.current_profile_id())
   )
 );
 
@@ -240,11 +240,11 @@ returns uuid
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_assessment_id uuid;
 begin
-  if auth.uid() is null or not public.is_company_member(p_company_id) then
+  if public.current_profile_id() is null or not public.is_company_member(p_company_id) then
     raise exception 'You are not authorized to submit interview preparation for this company.';
   end if;
   if p_questions is null or jsonb_typeof(p_questions) <> 'array'
@@ -256,7 +256,7 @@ begin
     (company_id, title, category, description, status, created_by)
   values
     (p_company_id, btrim(p_title), p_category, coalesce(btrim(p_description), ''),
-     'approved', auth.uid())
+     'approved', public.current_profile_id())
   returning id into v_assessment_id;
 
   insert into public.interview_prep_questions
@@ -271,7 +271,7 @@ begin
 
   return v_assessment_id;
 end;
-$;
+$$;
 
 revoke all on function public.submit_company_interview_prep(uuid, text, text, text, jsonb) from public, anon;
 grant execute on function public.submit_company_interview_prep(uuid, text, text, text, jsonb) to authenticated;
