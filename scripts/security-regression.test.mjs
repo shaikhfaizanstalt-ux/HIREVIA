@@ -165,7 +165,7 @@ test('company interview prep is recruiter-owned, directly published, and isolate
   assert.match(sql, /create table if not exists public\.interview_prep_questions/);
   assert.match(sql, /status text not null default 'approved'/);
   assert.match(sql, /public\.is_company_member\(company_id\)/);
-  assert.match(sql, /created_by = \(select auth\.uid\(\)\)/);
+  assert.match(sql, /created_by = \(select public\.current_profile_id\(\)\)/);
   assert.match(sql, /public\.is_admin\(\)/);
   assert.match(sql, /status = 'approved'/);
   assert.match(sql, /create table if not exists public\.student_interview_prep_progress/);
@@ -176,7 +176,7 @@ test('company interview prep is recruiter-owned, directly published, and isolate
   assert.match(sql, /jsonb_array_length\(p_questions\) < 1/);
   assert.match(sql, /grant execute on function public\.submit_company_interview_prep/);
   assert.doesNotMatch(sql, /pending_review/);
-  assert.match(sql, /'approved', auth\.uid\(\)/);
+  assert.match(sql, /'approved', public\.current_profile_id\(\)/);
   assert.match(sql, /alter table public\.interview_prep_assessments enable row level security/);
   assert.match(sql, /alter table public\.interview_prep_questions enable row level security/);
 });
